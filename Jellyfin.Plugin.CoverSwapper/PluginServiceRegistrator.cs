@@ -22,6 +22,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ICoverApplier, CoverApplier>();
         serviceCollection.AddSingleton<ICoverCompositor, CoverCompositor>();
         serviceCollection.AddSingleton(_ => new TemplateStore(Plugin.Instance!.DataFolderPath));
+        serviceCollection.AddSingleton<TemplateService>();
         serviceCollection.AddSingleton(sp =>
             new CoverRotator(
                 sp.GetRequiredService<ICoverApplier>(),

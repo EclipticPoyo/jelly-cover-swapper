@@ -8,6 +8,14 @@
       <form id="CoverSwapperForm">
         <h2>Cover Swapper</h2>
         <p>Every interval, each enabled library gets the next cover image from its source. Change the interval under Scheduled Tasks &gt; Rotate library covers.</p>
+        <div id="csTemplate" style="margin:1em 0">
+          <h3>Cover template</h3>
+          <p>Export a template from Figurehead (.coverswap), upload it once, then tick "Apply template" on the libraries that should show their own name on the cover. Only artwork mode uses it.</p>
+          <input type="file" id="csTemplateFile" accept=".coverswap,.zip">
+          <button is="emby-button" type="button" id="csTemplateRemove" class="raised" style="display:none"><span>Remove template</span></button>
+          <div id="csTemplateError" style="color:#e55;margin:.5em 0"></div>
+          <img id="csTemplatePreview" alt="Template preview" style="display:none;max-width:24em;margin-top:.5em">
+        </div>
         <div id="csLibraries"></div>
         <div style="margin-top:1.5em">
           <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
@@ -27,6 +35,33 @@
       function esc(t) {
         return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
+      var hasTemplate = false;
+      function authHeaders() { return { 'Authorization': 'MediaBrowser Token="' + ApiClient.accessToken() + '"' }; }
+      var tplUrl = function (p) { return ApiClient.getUrl('CoverSwapper/Template' + (p || '')); };
+
+      // Apply template needs an uploaded template and artwork mode.
+      function syncApply(d) {
+        var cb = d.querySelector('.csUseTemplate'), folder = d.querySelector('.csSource').value === '1';
+        var off = !hasTemplate || folder;
+        cb.disabled = off;
+        if (off) { cb.checked = false; }
+        d.querySelector('.csTplHint').textContent = !hasTemplate ? ' (upload a template first)' : (folder ? ' (artwork mode only)' : '');
+      }
+      function syncAllApply() { Array.prototype.forEach.call(box.querySelectorAll('.csLib'), syncApply); }
+
+      function loadTemplate() {
+        var img = page.querySelector('#csTemplatePreview'), rm = page.querySelector('#csTemplateRemove');
+        return fetch(tplUrl('/Preview'), { headers: authHeaders() }).then(function (r) {
+          if (!r.ok) { throw new Error('none'); }
+          return r.blob();
+        }).then(function (b) {
+          if (img.src) { URL.revokeObjectURL(img.src); }
+          img.src = URL.createObjectURL(b); img.style.display = ''; rm.style.display = ''; hasTemplate = true;
+        }, function () {
+          img.style.display = 'none'; rm.style.display = 'none'; hasTemplate = false;
+        }).then(syncAllApply);
+      }
+
       function norm(id) { return String(id).replace(/-/g, '').toLowerCase(); }
 
       function render(folders, cfg) {
@@ -47,6 +82,7 @@
               '<option value="1"' + (folder ? ' selected' : '') + '>Folder of images</option>' +
             '</select></label><br>' +
             '<label>Folder path <input type="text" class="csFolder" style="width:28em" value="' + esc(s.FolderPath || '') + '"></label><br>' +
+            '<label><input type="checkbox" class="csUseTemplate"' + (s.UseTemplate ? ' checked' : '') + '> Apply template</label><span class="csTplHint"></span><br>' +
             '<label><input type="checkbox" class="csRandom"' + (s.Random ? ' checked' : '') + '> Random order</label><br>' +
             '<span>Images (artwork mode): </span>' +
             '<label><input type="checkbox" class="csBackdrops"' + (s.UseBackdrops === false ? '' : ' checked') + '> Backdrops</label> ' +
@@ -54,11 +90,13 @@
             '<label><input type="checkbox" class="csThumbs"' + (s.UseThumbs ? ' checked' : '') + '> Thumbs</label> ' +
             '<label><input type="checkbox" class="csBanners"' + (s.UseBanners ? ' checked' : '') + '> Banners</label>';
           box.appendChild(d);
+          d.querySelector('.csSource').addEventListener('change', function () { syncApply(d); });
         });
+        syncAllApply();
       }
 
       function load() {
-        return Promise.all([ApiClient.getVirtualFolders(), ApiClient.getPluginConfiguration(pluginId)])
+        return Promise.all([ApiClient.getVirtualFolders(), ApiClient.getPluginConfiguration(pluginId), loadTemplate()])
           .then(function (r) { render(r[0], r[1]); });
       }
 
@@ -87,6 +125,7 @@
               UsePosters: d.querySelector('.csPosters').checked,
               UseThumbs: d.querySelector('.csThumbs').checked,
               UseBanners: d.querySelector('.csBanners').checked,
+              UseTemplate: d.querySelector('.csUseTemplate').checked,
               NextIndex: o.NextIndex || 0,
               BackupImagePath: o.BackupImagePath || null,
               LastImagePath: o.LastImagePath || null
@@ -95,6 +134,24 @@
           return ApiClient.updatePluginConfiguration(pluginId, cfg);
         }).then(Dashboard.processPluginConfigurationUpdateResult)
           .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Save failed.'); });
+      });
+
+      page.querySelector('#csTemplateFile').addEventListener('change', function (e) {
+        var file = e.target.files[0], err = page.querySelector('#csTemplateError');
+        if (!file) { return; }
+        err.textContent = '';
+        Dashboard.showLoadingMsg();
+        fetch(tplUrl(), { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/octet-stream' }, authHeaders()), body: file })
+          .then(function (r) { return r.ok ? null : r.text(); })
+          .then(function (msg) { err.textContent = msg ? String(msg).replace(/^"|"$/g, '') : ''; return loadTemplate(); })
+          .then(function () { Dashboard.hideLoadingMsg(); e.target.value = ''; }, function () { Dashboard.hideLoadingMsg(); err.textContent = 'Upload failed.'; });
+      });
+
+      page.querySelector('#csTemplateRemove').addEventListener('click', function () {
+        Dashboard.showLoadingMsg();
+        fetch(tplUrl(), { method: 'DELETE', headers: authHeaders() })
+          .then(loadTemplate)
+          .then(Dashboard.hideLoadingMsg, function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Remove failed.'); });
       });
 
       page.querySelector('#csRestore').addEventListener('click', function () {
