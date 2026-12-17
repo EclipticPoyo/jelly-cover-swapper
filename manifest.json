@@ -8,6 +8,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.3.10.0",
+                "changelog": "Titles now sit exactly where Figurehead puts them: same baseline, padding, right alignment and scale-to-fit",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/EclipticPoyo/jelly-cover-swapper/releases/download/v0.3.10.0/cover-swapper_0.3.10.0.zip",
+                "checksum": "F2552D706A1B5B0FD335A5F24A3B1DEF",
+                "timestamp": "2026-12-17T05:12:35Z"
+            },
+            {
                 "version": "0.3.9.0",
                 "changelog": "Per-library minimum score; clearer settings page; titles table shows why each title is or is not used",
                 "targetAbi": "12.0.0.0",
