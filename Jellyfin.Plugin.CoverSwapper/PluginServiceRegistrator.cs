@@ -18,7 +18,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
 {
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
-        serviceCollection.AddSingleton<ContentArtworkSource>();
+        serviceCollection.AddSingleton(sp => new ContentArtworkSource(sp.GetRequiredService<ILibraryManager>(), () => Plugin.Instance!.Configuration));
         serviceCollection.AddSingleton(sp => new ImageStore(Plugin.Instance!.DataFolderPath, sp.GetRequiredService<ILogger<ImageStore>>()));
         serviceCollection.AddSingleton<UploadedSource>();
         serviceCollection.AddSingleton<ICoverApplier, CoverApplier>();

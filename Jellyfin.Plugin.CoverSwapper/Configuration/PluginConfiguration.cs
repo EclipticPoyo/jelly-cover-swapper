@@ -51,5 +51,11 @@ public class PluginConfiguration : BasePluginConfiguration
 {
     public int IntervalMinutes { get; set; } = 30;
 
+    // Artwork mode, all libraries: skip titles whose community rating is below this (null = no minimum).
+    public double? MinRating { get; set; }
+
+    // With a minimum set, also skip titles that have no community rating.
+    public bool SkipUnrated { get; set; }
+
     public List<LibrarySetting> Libraries { get; set; } = new();
 }

@@ -12,7 +12,13 @@ public class ContentArtworkSource : ICoverSource
 
     private readonly ILibraryManager _libraryManager;
 
-    public ContentArtworkSource(ILibraryManager libraryManager) => _libraryManager = libraryManager;
+    private readonly Func<PluginConfiguration> _config;
+
+    public ContentArtworkSource(ILibraryManager libraryManager, Func<PluginConfiguration> config)
+    {
+        _libraryManager = libraryManager;
+        _config = config;
+    }
 
     public static IReadOnlyList<ImageType> TypesFor(LibrarySetting library)
     {
@@ -34,16 +40,16 @@ public class ContentArtworkSource : ICoverSource
         return Enumerable.Range(0, max).Select(i => sorted[(int)((long)i * sorted.Count / max)]).ToList();
     }
 
-    public static bool IsAllowed(LibrarySetting library, Guid itemId, float? rating)
+    public static bool IsAllowed(PluginConfiguration cfg, LibrarySetting library, Guid itemId, float? rating)
     {
         if (library.ExcludedItemIds.Contains(itemId))
         {
             return false;
         }
 
-        if (library.MinRating is { } min)
+        if (cfg.MinRating is { } min)
         {
-            return rating is null ? !library.SkipUnrated : rating >= min;
+            return rating is null ? !cfg.SkipUnrated : rating >= min;
         }
 
         return true;
@@ -81,7 +87,7 @@ public class ContentArtworkSource : ICoverSource
         }
 
         var paths = new List<string>();
-        foreach (var item in Items(library.LibraryId).Where(i => IsAllowed(library, i.Id, i.CommunityRating)))
+        foreach (var item in Items(library.LibraryId).Where(i => IsAllowed(_config(), library, i.Id, i.CommunityRating)))
         {
             foreach (var type in types)
             {

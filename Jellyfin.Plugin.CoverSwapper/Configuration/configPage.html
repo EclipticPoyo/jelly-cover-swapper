@@ -65,6 +65,15 @@
           </div>
         </div>
 
+        <div class="csCard" id="csFilter">
+          <h3>Skip low-rated titles</h3>
+          <div class="csMuted">Applies to every library in artwork mode. Uses each title's community rating (the 0-10 score from TMDB and similar sources), not critic or parental ratings. You can also pick individual titles to skip inside each library.</div>
+          <div class="csRow">
+            <div class="inputContainer"><input is="emby-input" type="number" id="csMinRating" min="0" max="10" step="0.1" label="Minimum rating (0-10, blank = no minimum)"></div>
+            <div><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="csSkipUnrated"><span>Also skip titles with no rating</span></label></div>
+          </div>
+        </div>
+
         <h3 class="csSectionTitle">Libraries</h3>
         <div id="csLibraries"></div>
 
@@ -222,11 +231,7 @@
               check('csBackdrops', 'Backdrops', s.UseBackdrops !== false) + check('csPosters', 'Posters', s.UsePosters) +
               check('csThumbs', 'Thumbs', s.UseThumbs) + check('csBanners', 'Banners', s.UseBanners) +
             '</div>' +
-              '<h4>Skip bad titles</h4>' +
-              '<div class="csRow">' +
-                '<div class="inputContainer"><input is="emby-input" type="number" class="csMinRating" min="0" max="10" step="0.1" label="Minimum rating (0-10, blank = no minimum)" value="' + (s.MinRating == null ? '' : esc(s.MinRating)) + '"></div>' +
-                '<div>' + check('csSkipUnrated', 'Also skip unrated titles', s.SkipUnrated) + '</div>' +
-              '</div>' +
+              '<h4>Titles to skip</h4>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Choose titles to skip</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
               '<div class="csPicker" style="display:none"><input is="emby-input" type="text" class="csPickFilter" label="Filter titles"><div class="csPickList"></div></div>' +
             '</div>' +
@@ -267,7 +272,11 @@
 
       function load() {
         return Promise.all([ApiClient.getVirtualFolders(), ApiClient.getPluginConfiguration(pluginId), loadTemplate()])
-          .then(function (r) { render(r[0], r[1]); });
+          .then(function (r) {
+            page.querySelector('#csMinRating').value = r[1].MinRating == null ? '' : r[1].MinRating;
+            page.querySelector('#csSkipUnrated').checked = !!r[1].SkipUnrated;
+            render(r[0], r[1]);
+          });
       }
 
       page.addEventListener('pageshow', function () {
@@ -283,6 +292,9 @@
           // never from what this page loaded earlier, so a stale page cannot erase a backup.
           var old = {};
           (cfg.Libraries || []).forEach(function (l) { old[norm(l.LibraryId)] = l; });
+          var mr = page.querySelector('#csMinRating').value;
+          cfg.MinRating = mr === '' ? null : parseFloat(mr);
+          cfg.SkipUnrated = page.querySelector('#csSkipUnrated').checked;
           cfg.Libraries = Array.prototype.map.call(box.querySelectorAll('.csLib'), function (d) {
             var o = old[norm(d.dataset.id)] || {};
             return {
@@ -296,8 +308,6 @@
               UseThumbs: d.querySelector('.csThumbs').checked,
               UseBanners: d.querySelector('.csBanners').checked,
               UseTemplate: d.querySelector('.csUseTemplate').checked,
-              MinRating: d.querySelector('.csMinRating').value === '' ? null : parseFloat(d.querySelector('.csMinRating').value),
-              SkipUnrated: d.querySelector('.csSkipUnrated').checked,
               ExcludedItemIds: d._excluded,
               NextIndex: o.NextIndex || 0,
               BackupImagePath: o.BackupImagePath || null,
