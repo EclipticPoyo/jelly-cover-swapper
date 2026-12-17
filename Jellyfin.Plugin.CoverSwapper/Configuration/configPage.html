@@ -40,6 +40,7 @@
     #CoverSwapperPage .csPickBar { display: flex; gap: 1.5em; flex-wrap: wrap; align-items: center; }
     #CoverSwapperPage .csPickBar .selectContainer { flex: 0 1 14em; margin: 0; }
     #CoverSwapperPage .csPickSummary { margin: .4em 0; }
+    #CoverSwapperPage .csPickRow .csPickSrc { flex: 0 1 17em; min-width: 0; font-size: .8em; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #CoverSwapperPage .csPickRow.csDim { opacity: .45; }
     #CoverSwapperPage .csEmpty { opacity: .7; padding: 1em 0; }
   </style>
@@ -189,7 +190,7 @@
           var row = document.createElement('label');
           row.className = 'csPickRow';
           var on = d._excluded.indexOf(norm(t.id)) >= 0;
-          row.innerHTML = '<input type="checkbox"' + (on ? ' checked' : '') + '><img loading="lazy" alt="" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Backdrop', { maxWidth: 240 }) + '"><span>' + esc(t.name) + '</span><span class="csMuted">' + fmtScore(t.score) + (t.inBest ? ' \u00b7 best' : '') + '</span>';
+          row.innerHTML = '<input type="checkbox"' + (on ? ' checked' : '') + '><img loading="lazy" alt="" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Backdrop', { maxWidth: 240 }) + '"><span>' + esc(t.name) + '</span><span class="csMuted">' + fmtScore(t.score) + (t.inBest ? ' \u00b7 best' : '') + '</span><span class="csMuted csPickSrc" title="' + esc(t.source || '') + '">' + esc(t.source || '') + '</span>';
           // Prefer the 16:9 backdrop, falling back to a thumb, then the poster.
           var img = row.querySelector('img'), tries = ['Thumb', 'Primary'];
           img.addEventListener('error', function () {
