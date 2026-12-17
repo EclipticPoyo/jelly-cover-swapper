@@ -9,6 +9,13 @@ namespace Jellyfin.Plugin.CoverSwapper.Api;
 [Route("CoverSwapper")]
 public class ClientScriptController : ControllerBase
 {
+    /// <summary>Which libraries changed after the given time (Unix ms), for a client that missed the live message.</summary>
+    [HttpGet("Changes")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult Changes([FromQuery] long since)
+        => Ok(new { now = Services.SwapLog.Now(), ids = Services.SwapLog.Since(since).Select(g => g.ToString("N")) });
+
     /// <summary>The optional script that makes the web client redraw a swapped cover without a reload.</summary>
     [HttpGet("client.js")]
     [AllowAnonymous]

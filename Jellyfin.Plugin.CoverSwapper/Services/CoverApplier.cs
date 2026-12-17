@@ -109,6 +109,11 @@ public class CoverApplier : ICoverApplier
     // Jellyfin batches its own "library changed" message; sending it now lets connected clients (and the optional client script) redraw the cover straight away.
     public async Task NotifyAsync(IReadOnlyCollection<Guid> libraryIds, CancellationToken ct)
     {
+        if (libraryIds.Count > 0)
+        {
+            SwapLog.Record(libraryIds);
+        }
+
         if (_sessions is null || _users is null || libraryIds.Count == 0)
         {
             return;

@@ -25,51 +25,91 @@
   }
 
   // What each library's cover looked like at the last look, so the old picture is still known once the client has swapped it.
-  var seen = {};
-  function scan() { tiles().forEach(function (t) { seen[t.id] = t.url; }); }
+  var seen = {}, prev = {};
+  function scan() {
+    tiles().forEach(function (t) {
+      if (seen[t.id] && strip(seen[t.id]) !== strip(t.url)) { prev[t.id] = { url: seen[t.id], at: Date.now() }; }
+      seen[t.id] = t.url;
+    });
+  }
   scan();
   setInterval(function () { if (!document.hidden) { scan(); } }, 1000);
 
-  function fade(el, oldUrl, target) {
+  // The old cover, laid over a tile exactly, so it stays visible while the new one loads and then fades away to show it.
+  function overlayFor(el, oldUrl) {
+    var rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) { return null; }
+    var isImg = el.tagName === 'IMG', cs = window.getComputedStyle(el);
+    var o = document.createElement('div');
+    o.style.cssText = 'position:fixed;pointer-events:none;z-index:1000;opacity:1;background-repeat:no-repeat;background-position:center;transition:opacity ' + FADE_MS + 'ms ease;';
+    o.style.left = rect.left + 'px'; o.style.top = rect.top + 'px';
+    o.style.width = rect.width + 'px'; o.style.height = rect.height + 'px';
+    o.style.backgroundSize = isImg ? (cs.objectFit === 'contain' ? 'contain' : 'cover') : (cs.backgroundSize || 'cover');
+    // The overlay sits outside the card, so it needs the card's rounded corners itself.
+    var radius = cs.borderRadius, up = el.parentElement;
+    for (var n = 0; n < 4 && up && (!radius || radius === '0px'); n++, up = up.parentElement) { radius = window.getComputedStyle(up).borderRadius; }
+    o.style.borderRadius = radius;
+    o.style.backgroundImage = 'url("' + oldUrl + '")';
+    document.body.appendChild(o);
+    return o;
+  }
+
+  function fade(id, oldUrl, target) {
+    var overlays = tiles().filter(function (t) { return t.id === id; })
+      .map(function (t) { return overlayFor(t.el, oldUrl); }).filter(Boolean);
+    if (!overlays.length) { return; }
+    var done = function () { overlays.forEach(function (o) { if (o.parentNode) { o.parentNode.removeChild(o); } }); };
+    var giveUp = setTimeout(done, 20000);
     var pre = new Image();
+    pre.onerror = function () { log('new cover failed to load', target); clearTimeout(giveUp); done(); };
     pre.onload = function () {
-      var rect = el.getBoundingClientRect();
-      if (!rect.width || !rect.height) { return; }
-      var isImg = el.tagName === 'IMG', cs = window.getComputedStyle(el);
-      if (isImg) { if (el.src !== target) { el.src = target; } }
-      else if (urlOf(el) !== target) { el.style.backgroundImage = 'url("' + target + '")'; }
-      var o = document.createElement('div');
-      o.style.cssText = 'position:fixed;pointer-events:none;z-index:1000;opacity:1;background-repeat:no-repeat;background-position:center;transition:opacity ' + FADE_MS + 'ms ease;';
-      o.style.left = rect.left + 'px'; o.style.top = rect.top + 'px';
-      o.style.width = rect.width + 'px'; o.style.height = rect.height + 'px';
-      o.style.backgroundSize = isImg ? (cs.objectFit === 'contain' ? 'contain' : 'cover') : (cs.backgroundSize || 'cover');
-      o.style.borderRadius = cs.borderRadius;
-      o.style.backgroundImage = 'url("' + oldUrl + '")';
-      document.body.appendChild(o);
-      void o.offsetWidth;
-      o.style.opacity = '0';
-      setTimeout(function () { if (o.parentNode) { o.parentNode.removeChild(o); } }, FADE_MS + 150);
+      // The client may have redrawn its tiles while the picture loaded, so look them up again.
+      tiles().forEach(function (t) {
+        if (t.id !== id || strip(t.url) === strip(target)) { return; }
+        if (t.el.tagName === 'IMG') { t.el.src = target; } else { t.el.style.backgroundImage = 'url("' + target + '")'; }
+      });
+      requestAnimationFrame(function () { requestAnimationFrame(function () { overlays.forEach(function (o) { o.style.opacity = '0'; }); }); });
+      setTimeout(function () { clearTimeout(giveUp); done(); }, FADE_MS + 150);
       log('fading', oldUrl, '->', target);
     };
     pre.src = target;
   }
 
   function changed(ids) {
-    var wanted = {}, before = {};
+    var wanted = {}, before = {}, now = {};
     ids.forEach(function (id) { wanted[norm(id)] = true; });
-    Object.keys(wanted).forEach(function (id) { before[id] = seen[id]; });
+    // If the client already redrew before we heard about it, the cover it replaced is the one to fade out.
+    Object.keys(wanted).forEach(function (id) { before[id] = prev[id] && Date.now() - prev[id].at < 8000 ? prev[id].url : seen[id]; });
     log('LibraryChanged for', Object.keys(wanted), 'known covers:', before);
     var stamp = Date.now();
-    // Give the client a moment to redraw on its own; whatever is on screen after that is faded in over the old picture.
+    // Give the client a moment to redraw on its own; whatever it shows after that is what we fade to.
     setTimeout(function () {
       tiles().forEach(function (t) {
+        if (!wanted[t.id] || now[t.id]) { return; }
         var old = before[t.id];
-        if (!wanted[t.id] || !old) { return; }
-        var target = strip(t.url) === strip(old) ? bust(t.url, stamp) : t.url;
-        fade(t.el, old, target);
+        if (!old) { log('no earlier cover known for', t.id); return; }
+        now[t.id] = true;
+        fade(t.id, old, strip(t.url) === strip(old) ? bust(t.url, stamp) : t.url);
       });
     }, 400);
   }
+
+  // Fallback for a script that loaded after the client opened its connection: ask the server what changed. Skipped while the live message is working.
+  var lastLive = 0, since = null;
+  function poll() {
+    if (document.hidden || !window.ApiClient || !window.ApiClient.accessToken || !window.ApiClient.accessToken()) { return; }
+    fetch(window.ApiClient.getUrl('CoverSwapper/Changes', { since: since || 0 }), { headers: { 'Authorization': 'MediaBrowser Token="' + window.ApiClient.accessToken() + '"' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j) { return; }
+        var first = since === null;
+        since = j.now;
+        if (!first && j.ids.length && Date.now() - lastLive > 8000) { log('found by polling', j.ids); changed(j.ids); }
+      })
+      .catch(function () { /* try again next time */ });
+  }
+  setInterval(poll, 4000);
+  poll();
 
   function onMessage(ev) {
     if (typeof ev.data !== 'string' || ev.data.indexOf('LibraryChanged') === -1) { return; }
@@ -77,7 +117,7 @@
       var msg = JSON.parse(ev.data);
       if (msg.MessageType !== 'LibraryChanged' || !msg.Data) { return; }
       var ids = (msg.Data.ItemsUpdated || []).concat(msg.Data.ItemsAdded || []);
-      if (ids.length) { changed(ids); }
+      if (ids.length) { lastLive = Date.now(); changed(ids); }
     } catch (e) { /* not for us */ }
   }
 
