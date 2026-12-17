@@ -5,8 +5,17 @@
         "description": "Scheduled task that replaces each library's cover with the next image from library artwork or images you upload.",
         "overview": "Rotates library cover images on a timer",
         "owner": "EclipticPoyo",
+        "imageUrl": "https://raw.githubusercontent.com/EclipticPoyo/jelly-cover-swapper/main/assets/icon.png",
         "category": "General",
         "versions": [
+            {
+                "version": "0.3.13.0",
+                "changelog": "Cover Swapper now has its own entry in the dashboard sidebar and a plugin icon",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/EclipticPoyo/jelly-cover-swapper/releases/download/v0.3.13.0/cover-swapper_0.3.13.0.zip",
+                "checksum": "39D12F00270046AE437FEE60770685D8",
+                "timestamp": "2026-12-17T13:25:45Z"
+            },
             {
                 "version": "0.3.12.0",
                 "changelog": "One checkbox per title for whitelist and blacklist; smoother vote weighting for TMDB and IMDb scores; Save and Restore buttons aligned",
