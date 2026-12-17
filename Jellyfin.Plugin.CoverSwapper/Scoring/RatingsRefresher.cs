@@ -5,7 +5,7 @@ namespace Jellyfin.Plugin.CoverSwapper.Scoring;
 /// <summary>Fills the AniList id map, AniList scores and TMDB ratings for the given titles: stale or missing entries only, a bounded number per run, never failing the caller.</summary>
 public class RatingsRefresher
 {
-    public const int MaxLookupsPerRun = 400;
+    public const int MaxLookupsPerRun = 2000;
 
     private readonly RatingCache _tmdb;
     private readonly TmdbClient _tmdbClient;

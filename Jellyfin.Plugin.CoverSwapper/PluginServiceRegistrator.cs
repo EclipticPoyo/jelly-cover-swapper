@@ -60,5 +60,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
                 id => sp.GetRequiredService<ILibraryManager>().GetItemById(id)?.Name,
                 Path.Combine(Plugin.Instance!.DataFolderPath, "composites")));
         serviceCollection.AddSingleton<IScheduledTask, RotateCoversTask>();
+        serviceCollection.AddSingleton<IScheduledTask, RefreshScoresTask>();
     }
 }

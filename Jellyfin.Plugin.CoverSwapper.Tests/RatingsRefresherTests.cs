@@ -156,14 +156,14 @@ public class RatingsRefresherTests : TempDirTests
     }
 
     [Fact]
-    public async Task MoreThan400Stale_AreBoundedPerRun()
+    public async Task MoreThanTheCapStale_AreBoundedPerRun()
     {
-        var movies = Enumerable.Range(1, 450).Select(i => Movie(i.ToString())).ToList();
-        var anime = Enumerable.Range(5000, 450).Select(i => Anime(aniList: i)).ToList();
+        var movies = Enumerable.Range(1, RatingsRefresher.MaxLookupsPerRun + 50).Select(i => Movie(i.ToString())).ToList();
+        var anime = Enumerable.Range(100000, RatingsRefresher.MaxLookupsPerRun + 50).Select(i => Anime(aniList: i)).ToList();
         await _refresher.RefreshAsync(movies.Concat(anime).ToList(), "key", CancellationToken.None);
-        Assert.Equal(400, _http.CallsTo("themoviedb"));
+        Assert.Equal(RatingsRefresher.MaxLookupsPerRun, _http.CallsTo("themoviedb"));
         var requested = _http.Calls.Where(c => c.Uri.Host.Contains("anilist")).Sum(c => JsonDocument.Parse(c.Body).RootElement.GetProperty("variables").GetProperty("ids").GetArrayLength());
-        Assert.Equal(400, requested);
+        Assert.Equal(RatingsRefresher.MaxLookupsPerRun, requested);
     }
 
     [Fact]

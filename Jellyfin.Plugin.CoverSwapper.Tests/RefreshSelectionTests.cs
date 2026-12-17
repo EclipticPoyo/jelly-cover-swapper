@@ -1,5 +1,6 @@
 using Jellyfin.Plugin.CoverSwapper.Configuration;
 using Jellyfin.Plugin.CoverSwapper.Tasks;
+using MediaBrowser.Model.Tasks;
 using Xunit;
 
 namespace Jellyfin.Plugin.CoverSwapper.Tests;
@@ -20,6 +21,21 @@ public class RefreshSelectionTests
                 new LibrarySetting { Enabled = true, BestPercent = 25, Source = SourceKind.Folder },
             },
         };
-        Assert.Equal(new[] { want }, RotateCoversTask.LibrariesNeedingScores(cfg));
+        Assert.Equal(new[] { want }, RefreshScoresTask.LibrariesNeedingScores(cfg));
     }
+
+    [Fact]
+    public void ScoreRefresh_RunsAtStartupAndWeekly_NotOnAnInterval()
+    {
+        var triggers = RefreshScoresTask.DefaultTriggers().ToList();
+        Assert.Contains(triggers, t => t.Type == TaskTriggerInfoType.StartupTrigger);
+        var weekly = Assert.Single(triggers, t => t.Type == TaskTriggerInfoType.WeeklyTrigger);
+        Assert.Equal(DayOfWeek.Sunday, weekly.DayOfWeek);
+        Assert.Equal(TimeSpan.FromHours(3).Ticks, weekly.TimeOfDayTicks);
+        Assert.DoesNotContain(triggers, t => t.Type == TaskTriggerInfoType.IntervalTrigger);
+    }
+
+    [Fact]
+    public void PerRunLookupCap_CoversALargeLibraryInOneWeeklyRun()
+        => Assert.Equal(2000, Jellyfin.Plugin.CoverSwapper.Scoring.RatingsRefresher.MaxLookupsPerRun);
 }

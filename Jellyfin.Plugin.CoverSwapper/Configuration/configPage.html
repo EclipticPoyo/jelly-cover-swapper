@@ -80,7 +80,7 @@
 
         <div class="csCard" id="csRatings">
           <h3>Ratings</h3>
-          <div class="csMuted">Anime are scored from AniList and need no key. Movies and shows use TMDB when a key is given, otherwise Jellyfin's community rating. Scores are fetched at each rotation and cached for 30 days, so a first run can show titles as unscored.</div>
+          <div class="csMuted">Anime are scored from AniList and need no key. Movies and shows use TMDB when a key is given, otherwise Jellyfin's community rating. Scores are fetched by the "Refresh title scores" task (every Sunday at 3 am and at server start) and kept for 30 days; covers only ever use that saved copy. Until it has run, titles can show as unscored. You can run it any time from Dashboard, Scheduled Tasks.</div>
           <div class="csRow">
             <div class="inputContainer"><input is="emby-input" type="password" id="csTmdbKey" autocomplete="off" label="TMDB API key (optional)"></div>
           </div>
