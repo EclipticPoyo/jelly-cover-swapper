@@ -54,4 +54,38 @@ public class TitleFilterTests
         Assert.Equal(5, ContentArtworkSource.TopRated(items, r => r, 0).Count);
         Assert.Null(ContentArtworkSource.TopRated(items, r => r, 5).Last());
     }
+
+    private sealed record T(Guid Id, float? R, float? C);
+
+    private static IReadOnlyList<T> Run(PluginConfiguration cfg, LibrarySetting lib, IEnumerable<T> items, bool view)
+        => view
+            ? ContentArtworkSource.SkipListView(items, cfg, lib, t => t.Id, t => t.R, t => t.C)
+            : ContentArtworkSource.SelectPool(items, cfg, lib, t => t.Id, t => t.R, t => t.C);
+
+    [Fact]
+    public void SkipList_ShowsOnlyThePool_PlusUnskippableExcluded()
+    {
+        var good = new T(Guid.NewGuid(), 9f, null);
+        var low = new T(Guid.NewGuid(), 4f, null);
+        var skippedGood = new T(Guid.NewGuid(), 8f, null);
+        var skippedLow = new T(Guid.NewGuid(), 3f, null);
+        var cfg = new PluginConfiguration { MinRating = 6 };
+        var lib = new LibrarySetting { ExcludedItemIds = { skippedGood.Id, skippedLow.Id } };
+        var all = new[] { good, low, skippedGood, skippedLow };
+
+        Assert.Equal(new[] { good }, Run(cfg, lib, all, false));
+        Assert.Equal(new[] { good, skippedGood }, Run(cfg, lib, all, true));
+    }
+
+    [Fact]
+    public void SkipList_TopN_ExcludedTitlesDoNotTakeSlots()
+    {
+        var a = new T(Guid.NewGuid(), 9f, null);
+        var b = new T(Guid.NewGuid(), 8f, null);
+        var c = new T(Guid.NewGuid(), 7f, null);
+        var cfg = new PluginConfiguration { TopRatedCount = 1 };
+        var lib = new LibrarySetting { ExcludedItemIds = { a.Id } };
+        Assert.Equal(new[] { b }, Run(cfg, lib, new[] { a, b, c }, false));
+        Assert.Equal(new[] { a, b }, Run(cfg, lib, new[] { a, b, c }, true));
+    }
 }

@@ -35,7 +35,7 @@
     #CoverSwapperPage .csPicker { margin-top: .8em; }
     #CoverSwapperPage .csPickList { max-height: 22em; overflow-y: auto; border: 1px solid rgba(128,128,128,.25); border-radius: .4em; padding: .3em; }
     #CoverSwapperPage .csPickRow { display: flex; align-items: center; gap: .7em; padding: .25em .4em; cursor: pointer; }
-    #CoverSwapperPage .csPickRow img { width: 2.2em; height: 3.2em; object-fit: cover; border-radius: .2em; background: rgba(128,128,128,.25); }
+    #CoverSwapperPage .csPickRow img { width: 7em; height: 3.9375em; flex: none; object-fit: cover; border-radius: .2em; background: rgba(128,128,128,.25); }
     #CoverSwapperPage .csPickRow span:nth-of-type(1) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #CoverSwapperPage .csEmpty { opacity: .7; padding: 1em 0; }
   </style>
@@ -190,12 +190,18 @@
           loaded = true;
           list.innerHTML = '<div class="csMuted">Loading titles...</div>';
           fetch(ApiClient.getUrl('CoverSwapper/Titles/' + d.dataset.id), { headers: authHeaders() }).then(function (r) { return r.ok ? r.json() : []; }).then(function (titles) {
-            list.innerHTML = titles.length ? '' : '<div class="csMuted">No titles found.</div>';
+            list.innerHTML = titles.length ? '' : '<div class="csMuted">No titles pass the current filters.</div>';
             titles.forEach(function (t) {
               var row = document.createElement('label');
               row.className = 'csPickRow';
               row.dataset.name = t.name.toLowerCase();
-              row.innerHTML = '<input type="checkbox"' + (d._excluded.indexOf(norm(t.id)) >= 0 ? ' checked' : '') + '><img loading="lazy" alt="" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Primary', { maxWidth: 80 }) + '"><span>' + esc(t.name) + '</span><span class="csMuted">' + (t.rating == null ? 'unrated' : t.rating.toFixed(1)) + '</span>';
+              row.innerHTML = '<input type="checkbox"' + (d._excluded.indexOf(norm(t.id)) >= 0 ? ' checked' : '') + '><img loading="lazy" alt="" data-id="' + t.id + '" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Backdrop', { maxWidth: 240 }) + '"><span>' + esc(t.name) + '</span><span class="csMuted">' + (t.rating == null ? 'unrated' : t.rating.toFixed(1)) + '</span>';
+              // Prefer the 16:9 backdrop, falling back to a thumb, then the poster.
+              var img = row.querySelector('img'), tries = ['Thumb', 'Primary'];
+              img.addEventListener('error', function () {
+                var next = tries.shift();
+                if (next) { img.src = ApiClient.getUrl('Items/' + t.id + '/Images/' + next, { maxWidth: 240 }); }
+              });
               row.querySelector('input').addEventListener('change', function (e) {
                 var id = norm(t.id), i = d._excluded.indexOf(id);
                 if (e.target.checked && i < 0) { d._excluded.push(id); }
@@ -245,7 +251,7 @@
             '</div>' +
               '<h4>Titles to skip</h4>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Choose titles to skip</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
-              '<div class="csPicker" style="display:none"><input is="emby-input" type="text" class="csPickFilter" label="Filter titles"><div class="csPickList"></div></div>' +
+              '<div class="csPicker" style="display:none"><div class="csMuted">Shows only titles covers can currently come from (saved filters). Save after changing the rating settings, then reopen this list.</div><input is="emby-input" type="text" class="csPickFilter" label="Filter titles"><div class="csPickList"></div></div>' +
             '</div>' +
             '<h4>Options</h4><div class="csChecks">' +
               check('csRandom', 'Random order', s.Random) +
