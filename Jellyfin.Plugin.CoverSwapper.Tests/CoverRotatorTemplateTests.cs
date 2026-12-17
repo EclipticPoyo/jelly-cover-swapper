@@ -73,6 +73,20 @@ public class CoverRotatorTemplateTests
     }
 
     [Fact]
+    public async Task ApplyTemplateToAll_ComposesEvenWhenLibraryFlagIsOff_ButNotForUploadedImages()
+    {
+        var a = new Applier(); var c = new Compositor();
+        var cfg = new PluginConfiguration { ApplyTemplateToAll = true, Libraries = { Lib(useTemplate: false) } };
+        await Make(a, c, () => Tpl, _ => "Anime", "x.jpg").RotateAsync(cfg, CancellationToken.None);
+        Assert.Single(c.Calls);
+
+        var a2 = new Applier(); var c2 = new Compositor();
+        var cfg2 = new PluginConfiguration { ApplyTemplateToAll = true, Libraries = { Lib(useTemplate: false, source: SourceKind.Folder) } };
+        await Make(a2, c2, () => Tpl, _ => "Anime", "x.jpg").RotateAsync(cfg2, CancellationToken.None);
+        Assert.Empty(c2.Calls);
+    }
+
+    [Fact]
     public async Task TemplateNotRequested_AppliesPlainArtwork()
     {
         var a = new Applier(); var c = new Compositor();

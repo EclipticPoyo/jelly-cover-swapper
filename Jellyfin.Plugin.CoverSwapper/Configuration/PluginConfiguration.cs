@@ -51,6 +51,9 @@ public class PluginConfiguration : BasePluginConfiguration
 {
     public int IntervalMinutes { get; set; } = 30;
 
+    // Draw the template on every artwork-mode library; when off, each library's own UseTemplate decides.
+    public bool ApplyTemplateToAll { get; set; }
+
     // Artwork mode, all libraries: skip titles whose community rating is below this (null = no minimum).
     public double? MinRating { get; set; }
 

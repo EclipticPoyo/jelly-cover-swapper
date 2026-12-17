@@ -43,7 +43,15 @@
     <div class="content-primary csWrap">
       <form id="CoverSwapperForm">
         <h2>Cover Swapper</h2>
-        <p class="csIntro">Every interval, each enabled library gets the next cover image from its source. Change the interval under Scheduled Tasks &gt; Rotate library covers.</p>
+        <p class="csIntro">Every interval, each enabled library gets the next cover image from its source.</p>
+
+        <div class="csCard" id="csSchedule">
+          <h3>Schedule</h3>
+          <div class="csRow">
+            <div class="inputContainer"><input is="emby-input" type="number" id="csInterval" min="1" max="10080" step="1" label="Rotate covers every (minutes)"></div>
+            <div class="csMuted" style="align-self:center">Applies to the Rotate library covers task on save.</div>
+          </div>
+        </div>
 
         <div class="csCard" id="csTemplate">
           <h3>Cover template</h3>
@@ -55,6 +63,7 @@
                 <button is="emby-button" type="button" id="csTemplateChoose" class="raised"><span>Upload template</span></button>
                 <button is="emby-button" type="button" id="csTemplateRemove" class="raised" style="display:none"><span>Remove template</span></button>
               </div>
+              <div style="margin-top:.8em"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="csApplyAll"><span>Apply template to all libraries in artwork mode</span></label></div>
               <div class="csMuted" id="csTemplateState" style="margin-top:.8em">No template uploaded.</div>
               <div id="csTemplateError" class="csError" role="alert"></div>
             </div>
@@ -108,10 +117,11 @@
         var folder = d.querySelector('.csSource').value === '1';
         d.querySelector('.csFolderRow').style.display = folder ? '' : 'none';
         d.querySelector('.csImagesRow').style.display = folder ? 'none' : '';
-        var cb = d.querySelector('.csUseTemplate'), off = !hasTemplate || folder;
+        var all = page.querySelector('#csApplyAll').checked;
+        var cb = d.querySelector('.csUseTemplate'), off = !hasTemplate || folder || all;
         cb.disabled = off;
-        if (off) { cb.checked = false; }
-        d.querySelector('.csTplHint').textContent = !hasTemplate ? 'Upload a template first' : (folder ? 'Artwork mode only' : '');
+        if (off && !all) { cb.checked = false; }
+        d.querySelector('.csTplHint').textContent = !hasTemplate ? 'Upload a template first' : (folder ? 'Artwork mode only' : (all ? 'On for all libraries' : ''));
         d.classList.toggle('csOff', !d.querySelector('.csEnabled').checked);
       }
       function syncAll() { Array.prototype.forEach.call(box.querySelectorAll('.csLib'), syncCard); }
@@ -273,6 +283,8 @@
       function load() {
         return Promise.all([ApiClient.getVirtualFolders(), ApiClient.getPluginConfiguration(pluginId), loadTemplate()])
           .then(function (r) {
+            page.querySelector('#csInterval').value = r[1].IntervalMinutes || 30;
+            page.querySelector('#csApplyAll').checked = !!r[1].ApplyTemplateToAll;
             page.querySelector('#csMinRating').value = r[1].MinRating == null ? '' : r[1].MinRating;
             page.querySelector('#csSkipUnrated').checked = !!r[1].SkipUnrated;
             render(r[0], r[1]);
@@ -292,6 +304,8 @@
           // never from what this page loaded earlier, so a stale page cannot erase a backup.
           var old = {};
           (cfg.Libraries || []).forEach(function (l) { old[norm(l.LibraryId)] = l; });
+          cfg.IntervalMinutes = Math.max(1, parseInt(page.querySelector('#csInterval').value, 10) || 30);
+          cfg.ApplyTemplateToAll = page.querySelector('#csApplyAll').checked;
           var mr = page.querySelector('#csMinRating').value;
           cfg.MinRating = mr === '' ? null : parseFloat(mr);
           cfg.SkipUnrated = page.querySelector('#csSkipUnrated').checked;
@@ -315,10 +329,13 @@
             };
           });
           return ApiClient.updatePluginConfiguration(pluginId, cfg);
+        }).then(function (r) {
+          return fetch(ApiClient.getUrl('CoverSwapper/Interval'), { method: 'POST', headers: authHeaders() }).then(function () { return r; });
         }).then(Dashboard.processPluginConfigurationUpdateResult)
           .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Save failed.'); });
       });
 
+      page.querySelector('#csApplyAll').addEventListener('change', syncAll);
       var fileInput = page.querySelector('#csTemplateFile');
       page.querySelector('#csTemplateChoose').addEventListener('click', function () { fileInput.click(); });
       fileInput.addEventListener('change', function (e) {
