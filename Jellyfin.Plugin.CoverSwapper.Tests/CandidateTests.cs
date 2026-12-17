@@ -87,7 +87,18 @@ public class CandidateTests
             Assert.Equal("t1-3.jpg", Build(titles, lib, _ => null, seed)[0]);
         }
 
-        Assert.Equal(new[] { "t1-3.jpg" }, Build(new[] { titles[0] }, lib, _ => null));
+    }
+
+    [Fact]
+    public void SingleKeptTitle_StillRotatesAmongItsOwnImages()
+    {
+        var lib = new LibrarySetting { BestPercent = 0, LastImagePath = "t1-3.jpg" };
+        for (var seed = 0; seed < 30; seed++)
+        {
+            var c = Assert.Single(Build(new[] { Title(1, backdrops: 5) }, lib, _ => null, seed));
+            Assert.StartsWith("t1-", c);
+            Assert.NotEqual("t1-3.jpg", c);
+        }
     }
 
     [Fact]

@@ -31,12 +31,23 @@ public static class CandidateBuilder
         return (withArt, kept);
     }
 
-    /// <summary>One path per kept title, ordered by title id. The title that owns the library's last image keeps that exact path (so it is not picked twice running); any other title offers a random usable image.</summary>
+    /// <summary>One path per kept title, ordered by title id. With several titles, the one that owns the library's last image keeps that exact path (so it is not picked twice running); any other title offers a random usable image. A lone title rotates among its own other images.</summary>
     public static IReadOnlyList<string> Build(IReadOnlyList<TitleInfo> titles, LibrarySetting library, Func<TitleInfo, double?> score, Func<string, ImageType, bool> usable, Random rng)
-        => Rank(titles, library, score, usable).Kept
-            .OrderBy(x => x.Title.Id)
-            .Select(x => library.LastImagePath is { } last && x.Paths.Contains(last, StringComparer.Ordinal) ? last : x.Paths[rng.Next(x.Paths.Count)])
-            .ToList();
+    {
+        var kept = Rank(titles, library, score, usable).Kept.OrderBy(x => x.Title.Id).ToList();
+        var last = library.LastImagePath;
+        return kept.Select(x =>
+        {
+            var owns = last is not null && x.Paths.Contains(last, StringComparer.Ordinal);
+            if (owns && kept.Count > 1)
+            {
+                return last!;
+            }
+
+            var choices = owns && x.Paths.Count > 1 ? x.Paths.Where(p => !string.Equals(p, last, StringComparison.Ordinal)).ToList() : x.Paths;
+            return choices[rng.Next(choices.Count)];
+        }).ToList();
+    }
 
     /// <summary>Every title with its score and whether it is in the best X% (skipped titles and titles without usable art are not).</summary>
     public static IReadOnlyList<(TitleInfo Title, double? Score, bool InBest)> Overview(IReadOnlyList<TitleInfo> titles, LibrarySetting library, Func<TitleInfo, double?> score, Func<string, ImageType, bool> usable)
