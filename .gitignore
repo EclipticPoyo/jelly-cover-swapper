@@ -3,3 +3,5 @@ obj/
 *.user
 .vs/
 .superpowers/
+docs/superpowers/
+cover-swapper_*.zip
