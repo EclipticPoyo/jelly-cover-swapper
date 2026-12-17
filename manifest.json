@@ -8,6 +8,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.3.1.0",
+                "changelog": "Skip bad titles in artwork mode: minimum rating and a hand-picked skip list per library",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/EclipticPoyo/jelly-cover-swapper/releases/download/v0.3.1.0/cover-swapper_0.3.1.0.zip",
+                "checksum": "7699F5E9A96D6FFAD0E699B4BDB9920A",
+                "timestamp": "2026-12-17T03:15:44Z"
+            },
+            {
                 "version": "0.3.0.0",
                 "changelog": "Uploaded images replace the folder path: upload images or a zip per library from the plugin page",
                 "targetAbi": "12.0.0.0",
