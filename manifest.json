@@ -8,6 +8,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.3.3.0",
+                "changelog": "Apply template to all libraries with one switch, and set the rotation interval on the plugin page",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/EclipticPoyo/jelly-cover-swapper/releases/download/v0.3.3.0/cover-swapper_0.3.3.0.zip",
+                "checksum": "112AF6E128674BDF9AF2A4A2AD6BD320",
+                "timestamp": "2026-12-17T03:30:19Z"
+            },
+            {
                 "version": "0.3.2.0",
                 "changelog": "The minimum rating now applies to all libraries (one global setting)",
                 "targetAbi": "12.0.0.0",
