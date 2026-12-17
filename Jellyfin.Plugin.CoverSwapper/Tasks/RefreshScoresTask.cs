@@ -24,7 +24,7 @@ public class RefreshScoresTask : IScheduledTask
 
     public string Key => "CoverSwapperRefreshScores";
 
-    public string Description => "Fetches AniList and TMDB scores for libraries that use the best titles, and caches them for 30 days. Cover rotation only reads this cache.";
+    public string Description => "Fetches AniList, IMDb (via OMDb) and TMDB scores for libraries that use the best titles, and caches them for 30 days. Cover rotation only reads this cache.";
 
     public string Category => "Cover Swapper";
 
@@ -51,7 +51,7 @@ public class RefreshScoresTask : IScheduledTask
         try
         {
             var titles = LibrariesNeedingScores(plugin.Configuration).SelectMany(l => _source.LibraryTitles(l.LibraryId)).ToList();
-            await _ratings.RefreshAsync(titles, plugin.Configuration.TmdbApiKey, cancellationToken).ConfigureAwait(false);
+            await _ratings.RefreshAsync(titles, plugin.Configuration.TmdbApiKey, cancellationToken, plugin.Configuration.OmdbApiKey).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

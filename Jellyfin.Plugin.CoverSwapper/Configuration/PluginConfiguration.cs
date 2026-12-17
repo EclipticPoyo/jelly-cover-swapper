@@ -67,5 +67,8 @@ public class PluginConfiguration : BasePluginConfiguration
     // Optional TMDB API key (v3 key or v4 read token) for scoring movies and shows.
     public string? TmdbApiKey { get; set; }
 
+    // Optional OMDb API key; gives movies and shows their IMDb rating, which is preferred over TMDB.
+    public string? OmdbApiKey { get; set; }
+
     public List<LibrarySetting> Libraries { get; set; } = new();
 }

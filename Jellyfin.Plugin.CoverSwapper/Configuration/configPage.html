@@ -89,9 +89,10 @@
 
         <div class="csCard" id="csRatings">
           <h3>Scoring</h3>
-          <div class="csMuted">Every title gets a score from 0 to 10, and each library can require a minimum score and/or only use its top percent. Anime use their AniList score. Movies and shows use TMDB (needs the key below; a score from few votes is pulled toward 6.5), otherwise Jellyfin's own rating. A title a user has favourited gets +1. Scores come from the "Refresh title scores" task (Sundays at 3 am and at server start, or run it from Scheduled Tasks) and are kept for 30 days.</div>
+          <div class="csMuted">Every title gets a score from 0 to 10, and each library can require a minimum score and/or only use its top percent. Anime use their AniList score. Movies and shows use their IMDb rating (needs the free OMDb key below), then TMDB (needs the TMDB key; a score from few votes is pulled toward 6.5, and under 300 votes it is ignored), then Jellyfin's own rating. A title a user has favourited gets +1. Scores come from the "Refresh title scores" task (Sundays at 3 am and at server start, or run it from Scheduled Tasks) and are kept for 30 days.</div>
           <div class="csRow">
             <div class="inputContainer"><input is="emby-input" type="password" id="csTmdbKey" autocomplete="off" label="TMDB API key (optional)"></div>
+            <div class="inputContainer"><input is="emby-input" type="password" id="csOmdbKey" autocomplete="off" label="OMDb API key for IMDb ratings (optional)"></div>
           </div>
         </div>
 
@@ -132,7 +133,7 @@
         var all = page.querySelector('#csApplyAll').checked;
         d.querySelector('.csTplHint').textContent = folder && all && hasTemplate ? 'Template is not used with uploaded images' : '';
         d.classList.toggle('csOff', !d.querySelector('.csEnabled').checked);
-        d.querySelector('.csKeyNote').textContent = page.querySelector('#csTmdbKey').value.trim() ? '' : 'Movies and shows use community ratings until a TMDB key is added.';
+        d.querySelector('.csKeyNote').textContent = (page.querySelector('#csTmdbKey').value.trim() || page.querySelector('#csOmdbKey').value.trim()) ? '' : 'Movies and shows use community ratings until an OMDb or TMDB key is added.';
       }
       function syncAll() { Array.prototype.forEach.call(box.querySelectorAll('.csLib'), syncCard); }
 
@@ -422,6 +423,7 @@
             page.querySelector('#csInterval').value = r[1].IntervalMinutes || 30;
             page.querySelector('#csApplyAll').checked = !!r[1].ApplyTemplateToAll;
             page.querySelector('#csTmdbKey').value = r[1].TmdbApiKey || '';
+            page.querySelector('#csOmdbKey').value = r[1].OmdbApiKey || '';
             render(r[0], r[1]);
           });
       }
@@ -443,6 +445,8 @@
           cfg.ApplyTemplateToAll = page.querySelector('#csApplyAll').checked;
           var tk = page.querySelector('#csTmdbKey').value.trim();
           cfg.TmdbApiKey = tk === '' ? null : tk;
+          var ok = page.querySelector('#csOmdbKey').value.trim();
+          cfg.OmdbApiKey = ok === '' ? null : ok;
           cfg.Libraries = Array.prototype.map.call(box.querySelectorAll('.csLib'), function (d) {
             var o = old[norm(d.dataset.id)] || {};
             return {
@@ -473,6 +477,7 @@
 
       page.querySelector('#csApplyAll').addEventListener('change', syncAll);
       page.querySelector('#csTmdbKey').addEventListener('input', syncAll);
+      page.querySelector('#csOmdbKey').addEventListener('input', syncAll);
       var fileInput = page.querySelector('#csTemplateFile');
       page.querySelector('#csTemplateChoose').addEventListener('click', function () { fileInput.click(); });
       fileInput.addEventListener('change', function (e) {

@@ -65,7 +65,8 @@ public class ContentArtworkSource : ICoverSource
             ProviderIds.First(item.GetProviderId, nameof(MetadataProvider.Tmdb), "TheMovieDb"),
             item.CommunityRating,
             _isFavourite(item),
-            images);
+            images,
+            ProviderIds.First(item.GetProviderId, nameof(MetadataProvider.Imdb)));
     }
 
     public IReadOnlyList<TitleInfo> LibraryTitles(Guid libraryId) => Items(libraryId).DistinctBy(i => i.Id).Select(ToInfo).ToList();

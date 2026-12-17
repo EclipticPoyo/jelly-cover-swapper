@@ -24,8 +24,19 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton(sp => new AniListIdMap(Plugin.Instance!.DataFolderPath, sp.GetRequiredService<IHttpClientFactory>().CreateClient("CoverSwapper")));
         serviceCollection.AddSingleton(sp => new TmdbClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("CoverSwapper")));
         serviceCollection.AddSingleton(sp => new AniListClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("CoverSwapper")));
-        serviceCollection.AddSingleton<TitleScorer>();
-        serviceCollection.AddSingleton<RatingsRefresher>();
+        serviceCollection.AddSingleton(_ => new ImdbCache(Plugin.Instance!.DataFolderPath));
+        serviceCollection.AddSingleton(sp => new OmdbClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("CoverSwapper")));
+        serviceCollection.AddSingleton(sp => new TitleScorer(sp.GetRequiredService<RatingCache>(), sp.GetRequiredService<AniListCache>(), sp.GetRequiredService<AniListIdMap>(), sp.GetRequiredService<ImdbCache>()));
+        serviceCollection.AddSingleton(sp => new RatingsRefresher(
+            sp.GetRequiredService<RatingCache>(),
+            sp.GetRequiredService<TmdbClient>(),
+            sp.GetRequiredService<AniListCache>(),
+            sp.GetRequiredService<AniListClient>(),
+            sp.GetRequiredService<AniListIdMap>(),
+            sp.GetRequiredService<ILogger<RatingsRefresher>>(),
+            null,
+            sp.GetRequiredService<ImdbCache>(),
+            sp.GetRequiredService<OmdbClient>()));
         serviceCollection.AddHttpClient("CoverSwapper", c =>
         {
             c.Timeout = TimeSpan.FromSeconds(30);

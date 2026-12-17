@@ -52,8 +52,8 @@ public class TitleScorerTests : TempDirTests
     [Fact]
     public void Movie_WithCachedTmdb_IsVoteWeighted()
     {
-        _tmdb.Set("movie:603", new TmdbRating(9.2, 12, DateTime.UtcNow));
-        Assert.InRange(_scorer.Score(T(TitleKind.Movie, tmdb: "603"))!.Value, 6.5, 6.8);
+        _tmdb.Set("movie:603", new TmdbRating(9.2, 400, DateTime.UtcNow));
+        Assert.InRange(_scorer.Score(T(TitleKind.Movie, tmdb: "603"))!.Value, 7.0, 8.0);
     }
 
     [Fact]

@@ -6,12 +6,14 @@ public class TitleScorer
     private readonly RatingCache _tmdb;
     private readonly AniListCache _aniList;
     private readonly AniListIdMap _map;
+    private readonly ImdbCache? _imdb;
 
-    public TitleScorer(RatingCache tmdb, AniListCache aniList, AniListIdMap map)
+    public TitleScorer(RatingCache tmdb, AniListCache aniList, AniListIdMap map, ImdbCache? imdb = null)
     {
         _tmdb = tmdb;
         _aniList = aniList;
         _map = map;
+        _imdb = imdb;
     }
 
     /// <summary>A score and where it came from, for showing next to each title.</summary>
@@ -30,12 +32,17 @@ public class TitleScorer
         }
 
         var tmdb = title.TmdbKey is { } key ? _tmdb.Get(key) : null;
-        var score = TitleScore.Compute(aniList, tmdb, title.CommunityRating, title.IsFavourite);
+        var imdb = title.ImdbKey is { } ik ? _imdb?.Get(ik) : null;
+        var score = TitleScore.Compute(aniList, tmdb, title.CommunityRating, title.IsFavourite, imdb);
 
         string basis;
         if (aniList is not null)
         {
             basis = $"AniList #{aniListId}";
+        }
+        else if (imdb is { } i && i.Votes >= TitleScore.ImdbMinVotes)
+        {
+            basis = $"IMDb {i.Rating:0.0} from {i.Votes} votes";
         }
         else if (tmdb is { Votes: > 0 })
         {
