@@ -1,1 +1,87 @@
-<!DOCTYPE html><html><body><div data-role="page" class="page type-interior pluginConfigurationPage"><div data-role="content"><div class="content-primary"><h2>Cover Swapper</h2></div></div></div></body></html>
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Cover Swapper</title></head>
+<body>
+<div id="CoverSwapperPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+  <div data-role="content">
+    <div class="content-primary">
+      <form id="CoverSwapperForm">
+        <h2>Cover Swapper</h2>
+        <p>Every interval, each enabled library gets the next cover image from its source. Change the interval under Scheduled Tasks &gt; Rotate library covers.</p>
+        <div id="csLibraries"></div>
+        <div style="margin-top:1.5em">
+          <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+          <button is="emby-button" type="button" id="csRestore" class="raised block"><span>Restore original covers</span></button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script type="text/javascript">
+    (function () {
+      var pluginId = '6c1f7a52-3b0e-4d2a-9a57-0d6b3e8c1f42';
+      var page = document.querySelector('#CoverSwapperPage');
+      var box = page.querySelector('#csLibraries');
+
+      function norm(id) { return String(id).replace(/-/g, '').toLowerCase(); }
+
+      function render(folders, cfg) {
+        var byId = {};
+        (cfg.Libraries || []).forEach(function (l) { byId[norm(l.LibraryId)] = l; });
+        box.innerHTML = '';
+        folders.forEach(function (f) {
+          var s = byId[norm(f.ItemId)] || {};
+          var d = document.createElement('div');
+          d.className = 'csLib';
+          d.dataset.id = f.ItemId;
+          d.dataset.next = s.NextIndex || 0;
+          d.dataset.backup = s.BackupImagePath || '';
+          d.dataset.last = s.LastImagePath || '';
+          d.innerHTML =
+            '<h3>' + f.Name + '</h3>' +
+            '<label><input type="checkbox" class="csEnabled"' + (s.Enabled ? ' checked' : '') + '> Enabled</label><br>' +
+            '<label>Source <select class="csSource">' +
+              '<option value="0"' + (s.Source === 1 ? '' : ' selected') + '>Artwork from library items</option>' +
+              '<option value="1"' + (s.Source === 1 ? ' selected' : '') + '>Folder of images</option>' +
+            '</select></label><br>' +
+            '<label>Folder path <input type="text" class="csFolder" style="width:28em" value="' + (s.FolderPath || '').replace(/"/g, '&quot;') + '"></label><br>' +
+            '<label><input type="checkbox" class="csRandom"' + (s.Random ? ' checked' : '') + '> Random order</label>';
+          box.appendChild(d);
+        });
+      }
+
+      page.addEventListener('pageshow', function () {
+        Dashboard.showLoadingMsg();
+        Promise.all([ApiClient.getVirtualFolders(), ApiClient.getPluginConfiguration(pluginId)])
+          .then(function (r) { render(r[0], r[1]); Dashboard.hideLoadingMsg(); });
+      });
+
+      page.querySelector('#CoverSwapperForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        Dashboard.showLoadingMsg();
+        ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+          cfg.Libraries = Array.prototype.map.call(box.querySelectorAll('.csLib'), function (d) {
+            return {
+              LibraryId: d.dataset.id,
+              Enabled: d.querySelector('.csEnabled').checked,
+              Source: parseInt(d.querySelector('.csSource').value, 10),
+              FolderPath: d.querySelector('.csFolder').value || null,
+              Random: d.querySelector('.csRandom').checked,
+              NextIndex: parseInt(d.dataset.next, 10) || 0,
+              BackupImagePath: d.dataset.backup || null,
+              LastImagePath: d.dataset.last || null
+            };
+          });
+          return ApiClient.updatePluginConfiguration(pluginId, cfg);
+        }).then(Dashboard.processPluginConfigurationUpdateResult);
+      });
+
+      page.querySelector('#csRestore').addEventListener('click', function () {
+        Dashboard.showLoadingMsg();
+        ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('CoverSwapper/RestoreOriginals') })
+          .then(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Original covers restored.'); });
+      });
+    })();
+  </script>
+</div>
+</body>
+</html>

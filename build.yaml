@@ -1,0 +1,11 @@
+name: "Cover Swapper"
+guid: "6c1f7a52-3b0e-4d2a-9a57-0d6b3e8c1f42"
+version: "0.1.0.0"
+targetAbi: "12.0.0.0"
+framework: "net10.0"
+owner: "EclipticPoyo"
+overview: "Rotates library cover images on a timer"
+description: "Scheduled task that replaces each library's cover with the next image from library artwork or a folder of images."
+category: "General"
+artifacts:
+  - "Jellyfin.Plugin.CoverSwapper.dll"
