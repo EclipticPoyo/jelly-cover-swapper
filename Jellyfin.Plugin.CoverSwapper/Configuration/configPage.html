@@ -57,19 +57,19 @@
     <div class="content-primary csWrap">
       <form id="CoverSwapperForm">
         <h2>Cover Swapper</h2>
-        <p class="csIntro">Every interval, each library you switch on gets a new cover, taken from its own artwork (limited to the titles you choose by score) or from images you upload.</p>
+        <p class="csIntro">Changes each enabled library's cover on a schedule, using the library's own artwork or images you upload.</p>
 
         <div class="csCard" id="csSchedule">
           <h3>Schedule</h3>
           <div class="csRow">
             <div class="inputContainer"><input is="emby-input" type="number" id="csInterval" min="1" max="10080" step="1" label="Change covers every (minutes)"></div>
-            <div class="csMuted" style="align-self:center">Takes effect when you save.</div>
+            <div class="csMuted" style="align-self:center">Applies when you save.</div>
           </div>
         </div>
 
         <div class="csCard" id="csTemplate">
           <h3>Library name on covers</h3>
-          <div class="csMuted">Design a look in Figurehead (<b>Export template</b>) and upload it here. Libraries that use their own artwork then show the library name on the cover. Libraries with uploaded images are left as they are.</div>
+          <div class="csMuted">Draw each library's name on its cover using a template from Figurehead (choose <b>Export template</b> there, then upload the file here). Templates only apply to libraries using their own artwork.</div>
           <div class="csTplBody">
             <div class="csTplActions">
               <input type="file" id="csTemplateFile" class="csFile" accept=".coverswap,.zip">
@@ -77,8 +77,8 @@
                 <button is="emby-button" type="button" id="csTemplateChoose" class="raised"><span>Upload template</span></button>
                 <button is="emby-button" type="button" id="csTemplateRemove" class="raised" style="display:none"><span>Remove template</span></button>
               </div>
-              <div style="margin-top:.8em"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="csApplyAll"><span>Draw the library name on covers made from artwork</span></label></div>
-              <div class="csMuted" id="csTemplateState" style="margin-top:.8em">No template uploaded.</div>
+              <div style="margin-top:.8em"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="csApplyAll"><span>Draw the library name on covers</span></label></div>
+              <div class="csMuted" id="csTemplateState" style="margin-top:.8em">No template yet.</div>
               <div id="csTemplateError" class="csError" role="alert"></div>
             </div>
             <div class="csPreviewBox">
@@ -90,10 +90,10 @@
 
         <div class="csCard" id="csRatings">
           <h3>Scoring</h3>
-          <div class="csMuted">Every title gets a score from 0 to 10, and each library can require a minimum score and/or only use its top percent. Anime use their AniList score. Movies and shows use their IMDb rating (needs the free OMDb key below), then TMDB (needs the TMDB key; a score from few votes is pulled toward 6.5, and under 300 votes it is ignored), then Jellyfin's own rating. A title a user has favourited gets +1. Scores come from the "Refresh title scores" task (Sundays at 3 am and at server start, or run it from Scheduled Tasks) and are kept for 30 days.</div>
+          <div class="csMuted">Each title gets a score from 0 to 10. Anime use their AniList score. Movies and shows use their IMDb rating (needs a free OMDb key), then TMDB (needs a TMDB key; ratings with under 300 votes are ignored), then Jellyfin's own rating. Titles a user has favourited get +1. Scores are fetched by the "Refresh title scores" scheduled task (weekly and at server start) and kept for 30 days.</div>
           <div class="csRow">
             <div class="inputContainer"><input is="emby-input" type="password" id="csTmdbKey" autocomplete="off" label="TMDB API key (optional)"></div>
-            <div class="inputContainer"><input is="emby-input" type="password" id="csOmdbKey" autocomplete="off" label="OMDb API key for IMDb ratings (optional)"></div>
+            <div class="inputContainer"><input is="emby-input" type="password" id="csOmdbKey" autocomplete="off" label="OMDb API key (optional, for IMDb ratings)"></div>
           </div>
         </div>
 
@@ -132,9 +132,9 @@
         d.querySelector('.csFolderRow').style.display = folder ? '' : 'none';
         d.querySelector('.csImagesRow').style.display = folder ? 'none' : '';
         var all = page.querySelector('#csApplyAll').checked;
-        d.querySelector('.csTplHint').textContent = folder && all && hasTemplate ? 'Template is not used with uploaded images' : '';
+        d.querySelector('.csTplHint').textContent = folder && all && hasTemplate ? 'Templates only apply to a library\'s own artwork' : '';
         d.classList.toggle('csOff', !d.querySelector('.csEnabled').checked);
-        d.querySelector('.csKeyNote').textContent = (page.querySelector('#csTmdbKey').value.trim() || page.querySelector('#csOmdbKey').value.trim()) ? '' : 'Movies and shows use community ratings until an OMDb or TMDB key is added.';
+        d.querySelector('.csKeyNote').textContent = (page.querySelector('#csTmdbKey').value.trim() || page.querySelector('#csOmdbKey').value.trim()) ? '' : 'Movies and shows use Jellyfin\'s own ratings until you add an OMDb or TMDB key.';
       }
       function syncAll() { Array.prototype.forEach.call(box.querySelectorAll('.csLib'), syncCard); }
 
@@ -251,7 +251,7 @@
         d._rows = titles.map(function (t) {
           var row = document.createElement('label');
           row.className = 'csPickRow';
-          row.innerHTML = '<select class="csMode" title="Automatic follows the score settings; Whitelist always uses the title; Blacklist never does">' +
+          row.innerHTML = '<select class="csMode" title="Automatic follows the score settings. Whitelist always uses the title. Blacklist never does.">' +
               '<option value="auto">Automatic</option><option value="whitelist">Whitelist</option><option value="blacklist">Blacklist</option></select>' +
             '<img loading="lazy" alt="" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Backdrop', { maxWidth: 240 }) + '">' +
             '<div class="csPickMain"><div class="csPickName">' + esc(t.name) + '</div><div class="csMuted csPickSrc" title="' + esc(t.source || '') + '">' + esc(t.source || '') + '</div></div>' +
@@ -284,9 +284,9 @@
       function updateUsedCount(d) {
         var rows = d._rows || [], n = rows.length;
         var used = rows.filter(function (x) { return isUsed(d, x.t); }).length;
-        d.querySelector('.csUsedCount').innerHTML = !d._titles ? 'Change a setting, or click Review titles, to see how many titles are used.' :
+        d.querySelector('.csUsedCount').innerHTML = !d._titles ? 'Change a setting or click Review titles to see how many titles are used.' :
           !n ? 'No titles found in this library.' :
-          '<b>' + used + ' of ' + n + ' titles</b> are used as cover sources.' + (used === 0 ? ' No title is used, so this library\'s cover will not change until you loosen these settings.' : '');
+          '<b>' + used + ' of ' + n + ' titles</b> are used.' + (used === 0 ? ' No title is used, so this library\'s cover will not change until you loosen these settings.' : '');
       }
 
       function applyView(d) {
@@ -315,7 +315,7 @@
       function loadTitles(d) {
         var best = currentBest(d), min = currentMin(d), seq = (d._seq = (d._seq || 0) + 1), q = { best: best };
         if (min !== null) { q.min = min; }
-        if (!d._titles) { d.querySelector('.csPickList').innerHTML = '<div class="csMuted">Loading titles...</div>'; }
+        if (!d._titles) { d.querySelector('.csPickList').innerHTML = '<div class="csMuted">Loading titles…</div>'; }
         return fetch(ApiClient.getUrl('CoverSwapper/Titles/' + d.dataset.id, q), { headers: authHeaders() })
           .then(function (r) { return r.ok ? r.json() : []; })
           .then(function (titles) {
@@ -369,40 +369,39 @@
           d.className = 'csCard csLib';
           d.dataset.id = f.ItemId;
           d.innerHTML =
-            '<div class="csHead"><h3>' + esc(f.Name) + '</h3>' + check('csEnabled', 'Swap this library\'s cover', s.Enabled) + '</div>' +
-            '<h4>Cover images come from</h4>' +
-            '<div class="csRow">' +
+            '<div class="csHead"><h3>' + esc(f.Name) + '</h3>' + check('csEnabled', 'Change this library\'s cover', s.Enabled) + '</div>' +
+                        '<div class="csRow">' +
               '<div class="selectContainer"><select is="emby-select" class="csSource" label="Cover images come from">' +
                 '<option value="0"' + (folder ? '' : ' selected') + '>This library\'s own artwork</option>' +
                 '<option value="1"' + (folder ? ' selected' : '') + '>Images I upload</option>' +
               '</select></div>' +
             '</div>' +
-            '<div class="csFolderRow"><h4>Your uploaded images</h4>' +
-              '<div class="csMuted">One image stays as the cover; two or more rotate. Upload jpg, png or webp files, or a zip of them.</div>' +
+            '<div class="csFolderRow"><h4>Uploaded images</h4>' +
+              '<div class="csMuted">Upload jpg, png or webp images, or a zip of them. One image stays as the cover; two or more rotate.</div>' +
               '<input type="file" class="csUpFile csFile" accept=".jpg,.jpeg,.png,.webp,.zip" multiple>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csUpBtn"><span>Add images</span></button></div>' +
               '<div class="csError csUpError" role="alert"></div>' +
               '<div class="csThumbs"></div>' +
             '</div>' +
             '<div class="csImagesRow">' +
-              '<h4>Artwork types to use</h4><div class="csChecks">' +
+              '<h4>Artwork to use</h4><div class="csChecks">' +
                 check('csBackdrops', 'Backdrops (wide)', s.UseBackdrops !== false) + check('csPosters', 'Posters', s.UsePosters) +
                 check('csUseThumbs', 'Thumbs', s.UseThumbs) + check('csBanners', 'Banners', s.UseBanners) +
               '</div>' +
-              '<h4>Which titles can supply covers</h4>' +
-              '<div class="csMuted">Titles are scored 0 to 10. Set a minimum score, only the top percent, or both (the minimum is applied first). Titles with no score yet are left out while either is set.</div>' +
+              '<h4>Which titles to use</h4>' +
+              '<div class="csMuted">Set a minimum score, a top percentage, or both; the minimum applies first. Titles without a score are left out while either is set.</div>' +
               '<div class="csRow">' +
-                '<div class="inputContainer"><input is="emby-input" type="number" class="csMin" min="0" max="10" step="0.1" label="Minimum score (0-10, blank = none)"></div>' +
-                '<div class="inputContainer"><input is="emby-input" type="number" class="csBest" min="0" max="100" step="1" label="Only the top % of titles (0 = no limit)"></div>' +
+                '<div class="inputContainer"><input is="emby-input" type="number" class="csMin" min="0" max="10" step="0.1" label="Minimum score (0-10, blank for none)"></div>' +
+                '<div class="inputContainer"><input is="emby-input" type="number" class="csBest" min="0" max="100" step="1" label="Use only the top % of titles (0 for all)"></div>' +
               '</div>' +
               '<div class="csMuted csKeyNote"></div>' +
               '<div class="csUsedCount"></div>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Review titles</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
               '<div class="csPicker" style="display:none">' +
-                '<div class="csMuted">Each row shows why a title is or is not used. Whitelist a title to always use it whatever its score, or blacklist it to never use it. Automatic clears your choice and follows the score settings (applies when you save).</div>' +
+                '<div class="csMuted">Each row shows whether a title is used, and why. Whitelist forces a title in, blacklist keeps it out, and Automatic follows the score settings. Changes apply when you save.' +
                 '<div class="csPickBar">' +
-                  '<div class="selectContainer"><select is="emby-select" class="csPickShow" label="Show"><option value="all" selected>All titles</option><option value="used">Used titles</option><option value="out">Titles not used</option><option value="whitelist">Whitelist</option><option value="blacklist">Blacklist</option></select></div>' +
-                  '<div class="selectContainer"><select is="emby-select" class="csPickSort" label="Sort by"><option value="score" selected>Score, high to low</option><option value="name">Name</option></select></div>' +
+                  '<div class="selectContainer"><select is="emby-select" class="csPickShow" label="Show"><option value="all" selected>All titles</option><option value="used">Used</option><option value="out">Not used</option><option value="whitelist">Whitelist</option><option value="blacklist">Blacklist</option></select></div>' +
+                  '<div class="selectContainer"><select is="emby-select" class="csPickSort" label="Sort by"><option value="score" selected>Score (high to low)</option><option value="name">Name</option></select></div>' +
                   '<div class="inputContainer"><input is="emby-input" type="text" class="csPickFilter" label="Search titles"></div>' +
                 '</div>' +
                 '<div class="csPickList"></div>' +
@@ -430,7 +429,7 @@
         page.querySelector('#csTemplatePreview').style.display = on ? '' : 'none';
         page.querySelector('#csTemplateEmpty').style.display = on ? 'none' : '';
         page.querySelector('#csTemplateRemove').style.display = on ? '' : 'none';
-        page.querySelector('#csTemplateState').textContent = on ? 'Template uploaded. Upload another file to replace it.' : 'No template uploaded.';
+        page.querySelector('#csTemplateState').textContent = on ? 'Template loaded. Upload another file to replace it.' : 'No template yet.';
         page.querySelector('#csTemplateChoose').querySelector('span').textContent = on ? 'Replace template' : 'Upload template';
       }
 
@@ -502,7 +501,7 @@
           return fetch(ApiClient.getUrl('CoverSwapper/Interval'), { method: 'POST', headers: authHeaders() }).then(function () { return r; });
         }).then(Dashboard.processPluginConfigurationUpdateResult)
           .then(reloadOpenLists)
-          .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Save failed.'); });
+          .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Could not save settings.'); });
       });
 
       page.querySelector('#csApplyAll').addEventListener('change', syncAll);
@@ -518,14 +517,14 @@
         fetch(tplUrl(), { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/octet-stream' }, authHeaders()), body: file })
           .then(function (r) { return r.ok ? null : r.text(); })
           .then(function (msg) { err.textContent = msg ? String(msg).replace(/^"|"$/g, '') : ''; return loadTemplate(); })
-          .then(function () { Dashboard.hideLoadingMsg(); e.target.value = ''; }, function () { Dashboard.hideLoadingMsg(); err.textContent = 'Upload failed.'; });
+          .then(function () { Dashboard.hideLoadingMsg(); e.target.value = ''; }, function () { Dashboard.hideLoadingMsg(); err.textContent = 'Upload failed. Try again.'; });
       });
 
       page.querySelector('#csTemplateRemove').addEventListener('click', function () {
         Dashboard.showLoadingMsg();
         fetch(tplUrl(), { method: 'DELETE', headers: authHeaders() })
           .then(loadTemplate)
-          .then(Dashboard.hideLoadingMsg, function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Remove failed.'); });
+          .then(Dashboard.hideLoadingMsg, function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Could not remove the template.'); });
       });
 
       page.querySelector('#csRestore').addEventListener('click', function () {
@@ -534,11 +533,11 @@
           .then(function (n) {
             Dashboard.hideLoadingMsg();
             Dashboard.alert(n > 0
-              ? n + ' library cover(s) restored and rotation disabled for them.'
-              : 'Nothing to restore: no backed-up covers.');
+              ? 'Restored ' + n + (n === 1 ? ' cover' : ' covers') + ' and turned off rotation for ' + (n === 1 ? 'that library' : 'those libraries') + '.'
+              : 'Nothing to restore: no covers have been backed up.');
             return load();
           })
-          .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Restore failed.'); });
+          .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Could not restore covers.'); });
       });
     })();
   </script>

@@ -18,7 +18,7 @@ public class RotateCoversTask : IScheduledTask
 
     public string Key => "CoverSwapperRotate";
 
-    public string Description => "Replaces each enabled library's cover image with the next one from its source. Reads cached scores only; the Refresh title scores task fetches them.";
+    public string Description => "Changes each enabled library's cover to the next image from its source. Uses saved scores only; the Refresh title scores task fetches them.";
 
     public string Category => "Cover Swapper";
 

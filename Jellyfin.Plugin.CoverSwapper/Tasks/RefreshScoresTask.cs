@@ -24,7 +24,7 @@ public class RefreshScoresTask : IScheduledTask
 
     public string Key => "CoverSwapperRefreshScores";
 
-    public string Description => "Fetches AniList, IMDb (via OMDb) and TMDB scores for libraries that use the best titles, and caches them for 30 days. Cover rotation only reads this cache.";
+    public string Description => "Fetches AniList, IMDb (via OMDb) and TMDB scores for libraries that filter titles by score, and keeps them for 30 days. Changing covers only reads these saved scores.";
 
     public string Category => "Cover Swapper";
 
