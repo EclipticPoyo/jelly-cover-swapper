@@ -28,6 +28,10 @@
     #CoverSwapperPage .csSave { padding: .9em 0; margin-top: 1em; display: flex; gap: .8em; flex-wrap: wrap; align-items: stretch; }
     #CoverSwapperPage .csOff { opacity: .75; }
     #CoverSwapperPage .csHint { opacity: .65; font-size: .85em; margin-left: .3em; }
+    #CoverSwapperPage .csThumbs { display: flex; flex-wrap: wrap; gap: .6em; margin-top: .8em; }
+    #CoverSwapperPage .csThumb { position: relative; width: 9em; height: 5.6em; border-radius: .35em; overflow: hidden; background: rgba(128,128,128,.25); }
+    #CoverSwapperPage .csThumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #CoverSwapperPage .csDel { position: absolute; top: .25em; right: .25em; width: 1.8em; height: 1.8em; border: 0; border-radius: 50%; background: rgba(0,0,0,.7); color: #fff; font-size: 1.1em; line-height: 1; cursor: pointer; }
     #CoverSwapperPage .csEmpty { opacity: .7; padding: 1em 0; }
   </style>
   <div data-role="content">
@@ -98,6 +102,56 @@
       }
       function syncAll() { Array.prototype.forEach.call(box.querySelectorAll('.csLib'), syncCard); }
 
+      function imgUrl(id, p) { return ApiClient.getUrl('CoverSwapper/Images/' + id + (p || '')); }
+
+      // Thumbnails need the auth header, so they are fetched as blobs.
+      function loadThumbs(d) {
+        var wrap = d.querySelector('.csThumbs');
+        return fetch(imgUrl(d.dataset.id), { headers: authHeaders() }).then(function (r) { return r.ok ? r.json() : []; }).then(function (names) {
+          Array.prototype.forEach.call(wrap.querySelectorAll('img'), function (i) { URL.revokeObjectURL(i.src); });
+          wrap.innerHTML = names.length ? '' : '<div class="csMuted">No images uploaded yet.</div>';
+          names.forEach(function (n) {
+            var cell = document.createElement('div');
+            cell.className = 'csThumb';
+            cell.innerHTML = '<img alt=""><button type="button" class="csDel" title="Delete image">&times;</button>';
+            wrap.appendChild(cell);
+            fetch(imgUrl(d.dataset.id, '/' + encodeURIComponent(n) + '/Thumb'), { headers: authHeaders() })
+              .then(function (r) { return r.ok ? r.blob() : null; })
+              .then(function (b) { if (b) { cell.querySelector('img').src = URL.createObjectURL(b); } });
+            cell.querySelector('.csDel').addEventListener('click', function () {
+              fetch(imgUrl(d.dataset.id, '/' + encodeURIComponent(n)), { method: 'DELETE', headers: authHeaders() }).then(function () { loadThumbs(d); });
+            });
+          });
+        });
+      }
+
+      function wireImages(d) {
+        var input = d.querySelector('.csUpFile'), err = d.querySelector('.csUpError');
+        d.querySelector('.csUpBtn').addEventListener('click', function () { input.click(); });
+        input.addEventListener('change', function () {
+          var files = Array.prototype.slice.call(input.files);
+          if (!files.length) { return; }
+          err.textContent = '';
+          var msgs = [];
+          Dashboard.showLoadingMsg();
+          files.reduce(function (p, f) {
+            return p.then(function () {
+              return fetch(imgUrl(d.dataset.id), { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/octet-stream' }, authHeaders()), body: f })
+                .then(function (r) { return r.text().then(function (t) {
+                  if (!r.ok) { msgs.push(f.name + ': ' + t.replace(/^"|"$/g, '')); return; }
+                  try { var j = JSON.parse(t); if (j.warning) { msgs.push(f.name + ': ' + j.warning); } } catch (e) { }
+                }); }, function () { msgs.push(f.name + ': upload failed.'); });
+            });
+          }, Promise.resolve()).then(function () {
+            err.textContent = msgs.join(' ');
+            input.value = '';
+            Dashboard.hideLoadingMsg();
+            return loadThumbs(d);
+          });
+        });
+        loadThumbs(d);
+      }
+
       function render(folders, cfg) {
         var byId = {};
         (cfg.Libraries || []).forEach(function (l) { byId[norm(l.LibraryId)] = l; });
@@ -115,9 +169,15 @@
             '<div class="csRow">' +
               '<div class="selectContainer"><select is="emby-select" class="csSource" label="Cover images come from">' +
                 '<option value="0"' + (folder ? '' : ' selected') + '>Artwork from library items</option>' +
-                '<option value="1"' + (folder ? ' selected' : '') + '>Folder of images</option>' +
+                '<option value="1"' + (folder ? ' selected' : '') + '>Uploaded images</option>' +
               '</select></div>' +
-              '<div class="inputContainer csFolderRow"><input is="emby-input" type="text" class="csFolder" label="Folder path" value="' + esc(s.FolderPath || '') + '"></div>' +
+            '</div>' +
+            '<div class="csFolderRow"><h4>Uploaded images</h4>' +
+              '<div class="csMuted">One image stays as the cover; two or more rotate. Upload jpg, png or webp files, or a zip of them.</div>' +
+              '<input type="file" class="csUpFile csFile" accept=".jpg,.jpeg,.png,.webp,.zip" multiple>' +
+              '<div class="csBtns"><button is="emby-button" type="button" class="raised csUpBtn"><span>Add images</span></button></div>' +
+              '<div class="csError csUpError" role="alert"></div>' +
+              '<div class="csThumbs"></div>' +
             '</div>' +
             '<div class="csImagesRow"><h4>Images to use</h4><div class="csChecks">' +
               check('csBackdrops', 'Backdrops', s.UseBackdrops !== false) + check('csPosters', 'Posters', s.UsePosters) +
@@ -128,6 +188,7 @@
               '<span>' + check('csUseTemplate', 'Apply template', s.UseTemplate) + '<span class="csHint csTplHint"></span></span>' +
             '</div>';
           box.appendChild(d);
+          wireImages(d);
           d.querySelector('.csSource').addEventListener('change', function () { syncCard(d); });
           d.querySelector('.csEnabled').addEventListener('change', function () { syncCard(d); });
         });
@@ -179,7 +240,7 @@
               LibraryId: d.dataset.id,
               Enabled: d.querySelector('.csEnabled').checked,
               Source: parseInt(d.querySelector('.csSource').value, 10),
-              FolderPath: d.querySelector('.csFolder').value || null,
+              FolderPath: o.FolderPath || null,
               Random: d.querySelector('.csRandom').checked,
               UseBackdrops: d.querySelector('.csBackdrops').checked,
               UsePosters: d.querySelector('.csPosters').checked,

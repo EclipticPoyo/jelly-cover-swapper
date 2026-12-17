@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.CoverSwapper.Configuration;
+using Jellyfin.Plugin.CoverSwapper.Images;
 using Jellyfin.Plugin.CoverSwapper.Rendering;
 using Jellyfin.Plugin.CoverSwapper.Services;
 using Jellyfin.Plugin.CoverSwapper.Sources;
@@ -18,7 +19,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
         serviceCollection.AddSingleton<ContentArtworkSource>();
-        serviceCollection.AddSingleton<FolderSource>();
+        serviceCollection.AddSingleton(sp => new ImageStore(Plugin.Instance!.DataFolderPath, sp.GetRequiredService<ILogger<ImageStore>>()));
+        serviceCollection.AddSingleton<UploadedSource>();
         serviceCollection.AddSingleton<ICoverApplier, CoverApplier>();
         serviceCollection.AddSingleton<ICoverCompositor, CoverCompositor>();
         serviceCollection.AddSingleton(_ => new TemplateStore(Plugin.Instance!.DataFolderPath));
@@ -27,7 +29,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             new CoverRotator(
                 sp.GetRequiredService<ICoverApplier>(),
                 kind => kind == SourceKind.Folder
-                    ? sp.GetRequiredService<FolderSource>()
+                    ? sp.GetRequiredService<UploadedSource>()
                     : sp.GetRequiredService<ContentArtworkSource>(),
                 sp.GetRequiredService<ILogger<CoverRotator>>(),
                 new Random(),
