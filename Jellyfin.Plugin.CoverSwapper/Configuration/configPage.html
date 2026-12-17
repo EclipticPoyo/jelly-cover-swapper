@@ -3,23 +3,65 @@
 <head><meta charset="utf-8"><title>Cover Swapper</title></head>
 <body>
 <div id="CoverSwapperPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+  <style>
+    #CoverSwapperPage .csWrap { max-width: 56em; margin: 0 auto; }
+    #CoverSwapperPage .csIntro { opacity: .75; margin: 0 0 1.5em; }
+    #CoverSwapperPage .csCard { background: rgba(128,128,128,.1); border: 1px solid rgba(128,128,128,.22); border-radius: .6em; padding: 1.1em 1.3em; margin: 0 0 1.2em; }
+    #CoverSwapperPage .csCard h3 { margin: 0; font-size: 1.15em; }
+    #CoverSwapperPage .csCard h4 { margin: 1.1em 0 .4em; font-size: .85em; text-transform: uppercase; letter-spacing: .06em; opacity: .65; font-weight: 600; }
+    #CoverSwapperPage .csHead { display: flex; align-items: center; justify-content: space-between; gap: 1em; flex-wrap: wrap; }
+    #CoverSwapperPage .csSectionTitle { margin: 1.8em 0 .6em; font-size: 1.3em; }
+    #CoverSwapperPage .csMuted { opacity: .7; font-size: .9em; }
+    #CoverSwapperPage .csRow { display: flex; gap: 1.5em; flex-wrap: wrap; align-items: flex-start; }
+    #CoverSwapperPage .csRow > * { flex: 1 1 16em; min-width: 0; }
+    #CoverSwapperPage .csChecks { display: flex; flex-wrap: wrap; gap: .2em 1.6em; }
+    #CoverSwapperPage .csChecks label { margin: 0; }
+    #CoverSwapperPage .csTplBody { display: flex; gap: 1.5em; flex-wrap: wrap; align-items: flex-start; margin-top: .8em; }
+    #CoverSwapperPage .csTplActions { flex: 1 1 18em; }
+    #CoverSwapperPage .csPreviewBox { flex: 0 1 22em; }
+    #CoverSwapperPage .csPreviewBox img { display: block; width: 100%; border-radius: .4em; border: 1px solid rgba(128,128,128,.3); }
+    #CoverSwapperPage .csPreviewEmpty { border: 1px dashed rgba(128,128,128,.4); border-radius: .4em; padding: 2.2em 1em; text-align: center; opacity: .6; }
+    #CoverSwapperPage .csError { color: #e5534b; margin: .6em 0 0; min-height: 1.2em; }
+    #CoverSwapperPage .csBtns { display: flex; gap: .6em; flex-wrap: wrap; align-items: center; margin-top: .8em; }
+    #CoverSwapperPage .csBtns .emby-button { margin: 0; }
+    #CoverSwapperPage .csFile { display: none; }
+    #CoverSwapperPage .csSave { padding: .9em 0; margin-top: 1em; display: flex; gap: .8em; flex-wrap: wrap; }
+    #CoverSwapperPage .csOff { opacity: .75; }
+    #CoverSwapperPage .csHint { opacity: .65; font-size: .85em; margin-left: .3em; }
+    #CoverSwapperPage .csEmpty { opacity: .7; padding: 1em 0; }
+  </style>
   <div data-role="content">
-    <div class="content-primary">
+    <div class="content-primary csWrap">
       <form id="CoverSwapperForm">
         <h2>Cover Swapper</h2>
-        <p>Every interval, each enabled library gets the next cover image from its source. Change the interval under Scheduled Tasks &gt; Rotate library covers.</p>
-        <div id="csTemplate" style="margin:1em 0">
+        <p class="csIntro">Every interval, each enabled library gets the next cover image from its source. Change the interval under Scheduled Tasks &gt; Rotate library covers.</p>
+
+        <div class="csCard" id="csTemplate">
           <h3>Cover template</h3>
-          <p>Export a template from Figurehead (.coverswap), upload it once, then tick "Apply template" on the libraries that should show their own name on the cover. Only artwork mode uses it.</p>
-          <input type="file" id="csTemplateFile" accept=".coverswap,.zip">
-          <button is="emby-button" type="button" id="csTemplateRemove" class="raised" style="display:none"><span>Remove template</span></button>
-          <div id="csTemplateError" style="color:#e55;margin:.5em 0"></div>
-          <img id="csTemplatePreview" alt="Template preview" style="display:none;max-width:24em;margin-top:.5em">
+          <div class="csMuted">Design one in Figurehead (<b>Export template</b>), upload it here, then switch on <b>Apply template</b> for the libraries that should show their own name on the cover. Artwork mode only.</div>
+          <div class="csTplBody">
+            <div class="csTplActions">
+              <input type="file" id="csTemplateFile" class="csFile" accept=".coverswap,.zip">
+              <div class="csBtns">
+                <button is="emby-button" type="button" id="csTemplateChoose" class="raised button-submit"><span>Upload template</span></button>
+                <button is="emby-button" type="button" id="csTemplateRemove" class="raised" style="display:none"><span>Remove template</span></button>
+              </div>
+              <div class="csMuted" id="csTemplateState" style="margin-top:.8em">No template uploaded.</div>
+              <div id="csTemplateError" class="csError" role="alert"></div>
+            </div>
+            <div class="csPreviewBox">
+              <img id="csTemplatePreview" alt="Template preview" style="display:none">
+              <div id="csTemplateEmpty" class="csPreviewEmpty">Preview appears here</div>
+            </div>
+          </div>
         </div>
+
+        <h3 class="csSectionTitle">Libraries</h3>
         <div id="csLibraries"></div>
-        <div style="margin-top:1.5em">
-          <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
-          <button is="emby-button" type="button" id="csRestore" class="raised block"><span>Restore original covers</span></button>
+
+        <div class="csSave">
+          <button is="emby-button" type="submit" class="raised button-submit"><span>Save</span></button>
+          <button is="emby-button" type="button" id="csRestore" class="raised"><span>Restore original covers</span></button>
         </div>
       </form>
     </div>
@@ -29,70 +71,88 @@
       var pluginId = '6c1f7a52-3b0e-4d2a-9a57-0d6b3e8c1f42';
       var page = document.querySelector('#CoverSwapperPage');
       var box = page.querySelector('#csLibraries');
+      var hasTemplate = false;
 
       // The server serialises the Source enum as a name ("Folder"); accept the number too.
       function isFolder(v) { return v === 1 || v === 'Folder' || v === '1'; }
       function esc(t) {
         return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
-      var hasTemplate = false;
+      function norm(id) { return String(id).replace(/-/g, '').toLowerCase(); }
       function authHeaders() { return { 'Authorization': 'MediaBrowser Token="' + ApiClient.accessToken() + '"' }; }
-      var tplUrl = function (p) { return ApiClient.getUrl('CoverSwapper/Template' + (p || '')); };
+      function tplUrl(p) { return ApiClient.getUrl('CoverSwapper/Template' + (p || '')); }
+      function check(cls, label, on) {
+        return '<label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" class="' + cls + '"' + (on ? ' checked' : '') + '><span>' + label + '</span></label>';
+      }
 
-      // Apply template needs an uploaded template and artwork mode.
-      function syncApply(d) {
-        var cb = d.querySelector('.csUseTemplate'), folder = d.querySelector('.csSource').value === '1';
-        var off = !hasTemplate || folder;
+      // What each library card shows depends on its source and on whether a template exists.
+      function syncCard(d) {
+        var folder = d.querySelector('.csSource').value === '1';
+        d.querySelector('.csFolderRow').style.display = folder ? '' : 'none';
+        d.querySelector('.csImagesRow').style.display = folder ? 'none' : '';
+        var cb = d.querySelector('.csUseTemplate'), off = !hasTemplate || folder;
         cb.disabled = off;
         if (off) { cb.checked = false; }
-        d.querySelector('.csTplHint').textContent = !hasTemplate ? ' (upload a template first)' : (folder ? ' (artwork mode only)' : '');
+        d.querySelector('.csTplHint').textContent = !hasTemplate ? 'Upload a template first' : (folder ? 'Artwork mode only' : '');
+        d.classList.toggle('csOff', !d.querySelector('.csEnabled').checked);
       }
-      function syncAllApply() { Array.prototype.forEach.call(box.querySelectorAll('.csLib'), syncApply); }
-
-      function loadTemplate() {
-        var img = page.querySelector('#csTemplatePreview'), rm = page.querySelector('#csTemplateRemove');
-        return fetch(tplUrl('/Preview'), { headers: authHeaders() }).then(function (r) {
-          if (!r.ok) { throw new Error('none'); }
-          return r.blob();
-        }).then(function (b) {
-          if (img.src) { URL.revokeObjectURL(img.src); }
-          img.src = URL.createObjectURL(b); img.style.display = ''; rm.style.display = ''; hasTemplate = true;
-        }, function () {
-          img.style.display = 'none'; rm.style.display = 'none'; hasTemplate = false;
-        }).then(syncAllApply);
-      }
-
-      function norm(id) { return String(id).replace(/-/g, '').toLowerCase(); }
+      function syncAll() { Array.prototype.forEach.call(box.querySelectorAll('.csLib'), syncCard); }
 
       function render(folders, cfg) {
         var byId = {};
         (cfg.Libraries || []).forEach(function (l) { byId[norm(l.LibraryId)] = l; });
         box.innerHTML = '';
+        if (!folders.length) { box.innerHTML = '<div class="csEmpty">No libraries found.</div>'; return; }
         folders.forEach(function (f) {
           var s = byId[norm(f.ItemId)] || {};
           var folder = isFolder(s.Source);
           var d = document.createElement('div');
-          d.className = 'csLib';
+          d.className = 'csCard csLib';
           d.dataset.id = f.ItemId;
           d.innerHTML =
-            '<h3>' + esc(f.Name) + '</h3>' +
-            '<label><input type="checkbox" class="csEnabled"' + (s.Enabled ? ' checked' : '') + '> Enabled</label><br>' +
-            '<label>Source <select class="csSource">' +
-              '<option value="0"' + (folder ? '' : ' selected') + '>Artwork from library items</option>' +
-              '<option value="1"' + (folder ? ' selected' : '') + '>Folder of images</option>' +
-            '</select></label><br>' +
-            '<label>Folder path <input type="text" class="csFolder" style="width:28em" value="' + esc(s.FolderPath || '') + '"></label><br>' +
-            '<label><input type="checkbox" class="csUseTemplate"' + (s.UseTemplate ? ' checked' : '') + '> Apply template</label><span class="csTplHint"></span><br>' +
-            '<label><input type="checkbox" class="csRandom"' + (s.Random ? ' checked' : '') + '> Random order</label><br>' +
-            '<span>Images (artwork mode): </span>' +
-            '<label><input type="checkbox" class="csBackdrops"' + (s.UseBackdrops === false ? '' : ' checked') + '> Backdrops</label> ' +
-            '<label><input type="checkbox" class="csPosters"' + (s.UsePosters ? ' checked' : '') + '> Posters</label> ' +
-            '<label><input type="checkbox" class="csThumbs"' + (s.UseThumbs ? ' checked' : '') + '> Thumbs</label> ' +
-            '<label><input type="checkbox" class="csBanners"' + (s.UseBanners ? ' checked' : '') + '> Banners</label>';
+            '<div class="csHead"><h3>' + esc(f.Name) + '</h3>' + check('csEnabled', 'Enabled', s.Enabled) + '</div>' +
+            '<h4>Source</h4>' +
+            '<div class="csRow">' +
+              '<div class="selectContainer"><select is="emby-select" class="csSource" label="Cover images come from">' +
+                '<option value="0"' + (folder ? '' : ' selected') + '>Artwork from library items</option>' +
+                '<option value="1"' + (folder ? ' selected' : '') + '>Folder of images</option>' +
+              '</select></div>' +
+              '<div class="inputContainer csFolderRow"><input is="emby-input" type="text" class="csFolder" label="Folder path" value="' + esc(s.FolderPath || '') + '"></div>' +
+            '</div>' +
+            '<div class="csImagesRow"><h4>Images to use</h4><div class="csChecks">' +
+              check('csBackdrops', 'Backdrops', s.UseBackdrops !== false) + check('csPosters', 'Posters', s.UsePosters) +
+              check('csThumbs', 'Thumbs', s.UseThumbs) + check('csBanners', 'Banners', s.UseBanners) +
+            '</div></div>' +
+            '<h4>Options</h4><div class="csChecks">' +
+              check('csRandom', 'Random order', s.Random) +
+              '<span>' + check('csUseTemplate', 'Apply template', s.UseTemplate) + '<span class="csHint csTplHint"></span></span>' +
+            '</div>';
           box.appendChild(d);
-          d.querySelector('.csSource').addEventListener('change', function () { syncApply(d); });
+          d.querySelector('.csSource').addEventListener('change', function () { syncCard(d); });
+          d.querySelector('.csEnabled').addEventListener('change', function () { syncCard(d); });
         });
-        syncAllApply();
+        syncAll();
+      }
+
+      function setTemplateUi(on) {
+        hasTemplate = on;
+        page.querySelector('#csTemplatePreview').style.display = on ? '' : 'none';
+        page.querySelector('#csTemplateEmpty').style.display = on ? 'none' : '';
+        page.querySelector('#csTemplateRemove').style.display = on ? '' : 'none';
+        page.querySelector('#csTemplateState').textContent = on ? 'Template uploaded. Upload another file to replace it.' : 'No template uploaded.';
+        page.querySelector('#csTemplateChoose').querySelector('span').textContent = on ? 'Replace template' : 'Upload template';
+      }
+
+      function loadTemplate() {
+        var img = page.querySelector('#csTemplatePreview');
+        return fetch(tplUrl('/Preview'), { headers: authHeaders() }).then(function (r) {
+          if (!r.ok) { throw new Error('none'); }
+          return r.blob();
+        }).then(function (b) {
+          if (img.src && img.src.indexOf('blob:') === 0) { URL.revokeObjectURL(img.src); }
+          img.src = URL.createObjectURL(b);
+          setTemplateUi(true);
+        }, function () { setTemplateUi(false); }).then(syncAll);
       }
 
       function load() {
@@ -136,7 +196,9 @@
           .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Save failed.'); });
       });
 
-      page.querySelector('#csTemplateFile').addEventListener('change', function (e) {
+      var fileInput = page.querySelector('#csTemplateFile');
+      page.querySelector('#csTemplateChoose').addEventListener('click', function () { fileInput.click(); });
+      fileInput.addEventListener('change', function (e) {
         var file = e.target.files[0], err = page.querySelector('#csTemplateError');
         if (!file) { return; }
         err.textContent = '';
