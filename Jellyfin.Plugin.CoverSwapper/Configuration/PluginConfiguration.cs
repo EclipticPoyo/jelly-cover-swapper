@@ -23,6 +23,8 @@ public class LibrarySetting
     public int NextIndex { get; set; }
 
     public string? BackupImagePath { get; set; }
+
+    public string? LastImagePath { get; set; }
 }
 
 public class PluginConfiguration : BasePluginConfiguration
