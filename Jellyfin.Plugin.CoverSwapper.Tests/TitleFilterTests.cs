@@ -32,4 +32,26 @@ public class TitleFilterTests
     [Fact]
     public void ExcludedTitle_IsSkipped_EvenWhenWellRated()
         => Assert.False(ContentArtworkSource.IsAllowed(new PluginConfiguration(), new LibrarySetting { ExcludedItemIds = { Id } }, Id, 9.5f));
+
+    [Theory]
+    [InlineData(59f, false)]
+    [InlineData(60f, true)]
+    public void MinCriticRating_SkipsLowerRated(float critic, bool allowed)
+        => Assert.Equal(allowed, ContentArtworkSource.IsAllowed(new PluginConfiguration { MinCriticRating = 60 }, new LibrarySetting(), Id, 8f, critic));
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void NoCriticRating_FollowsSkipUnrated(bool skipUnrated, bool allowed)
+        => Assert.Equal(allowed, ContentArtworkSource.IsAllowed(new PluginConfiguration { MinCriticRating = 60, SkipUnrated = skipUnrated }, new LibrarySetting(), Id, 8f, null));
+
+    [Fact]
+    public void TopRated_KeepsHighestN_UnratedLast()
+    {
+        var items = new float?[] { 5f, null, 9f, 7f, 8f };
+        Assert.Equal(new float?[] { 9f, 8f }, ContentArtworkSource.TopRated(items, r => r, 2));
+        Assert.Equal(5, ContentArtworkSource.TopRated(items, r => r, null).Count);
+        Assert.Equal(5, ContentArtworkSource.TopRated(items, r => r, 0).Count);
+        Assert.Null(ContentArtworkSource.TopRated(items, r => r, 5).Last());
+    }
 }

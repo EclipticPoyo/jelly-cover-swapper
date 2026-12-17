@@ -40,19 +40,35 @@ public class ContentArtworkSource : ICoverSource
         return Enumerable.Range(0, max).Select(i => sorted[(int)((long)i * sorted.Count / max)]).ToList();
     }
 
-    public static bool IsAllowed(PluginConfiguration cfg, LibrarySetting library, Guid itemId, float? rating)
+    public static bool IsAllowed(PluginConfiguration cfg, LibrarySetting library, Guid itemId, float? rating, float? criticRating = null)
     {
         if (library.ExcludedItemIds.Contains(itemId))
         {
             return false;
         }
 
-        if (cfg.MinRating is { } min)
+        if (cfg.MinRating is { } min && !(rating is null ? !cfg.SkipUnrated : rating >= min))
         {
-            return rating is null ? !cfg.SkipUnrated : rating >= min;
+            return false;
+        }
+
+        if (cfg.MinCriticRating is { } minCritic && !(criticRating is null ? !cfg.SkipUnrated : criticRating >= minCritic))
+        {
+            return false;
         }
 
         return true;
+    }
+
+    /// <summary>Keeps the topN highest community-rated titles (unrated last); everything when topN is null or not positive.</summary>
+    public static IReadOnlyList<T> TopRated<T>(IEnumerable<T> items, Func<T, float?> rating, int? topN)
+    {
+        if (topN is not > 0)
+        {
+            return items.ToList();
+        }
+
+        return items.OrderByDescending(i => rating(i) ?? float.MinValue).Take(topN.Value).ToList();
     }
 
     /// <summary>Every title in the library (id, name, rating), for the page's blocklist; ignores the filters.</summary>
@@ -87,7 +103,9 @@ public class ContentArtworkSource : ICoverSource
         }
 
         var paths = new List<string>();
-        foreach (var item in Items(library.LibraryId).Where(i => IsAllowed(_config(), library, i.Id, i.CommunityRating)))
+        var cfg = _config();
+        var allowed = Items(library.LibraryId).Where(i => IsAllowed(cfg, library, i.Id, i.CommunityRating, i.CriticRating));
+        foreach (var item in TopRated(allowed, i => i.CommunityRating, cfg.TopRatedCount))
         {
             foreach (var type in types)
             {

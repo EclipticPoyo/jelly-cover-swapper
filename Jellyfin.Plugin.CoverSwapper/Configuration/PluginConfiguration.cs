@@ -53,5 +53,11 @@ public class PluginConfiguration : BasePluginConfiguration
     // With a minimum set, also skip titles that have no community rating.
     public bool SkipUnrated { get; set; }
 
+    // Artwork mode, all libraries: skip titles whose critic rating (0-100, needs OMDb-style metadata) is below this.
+    public double? MinCriticRating { get; set; }
+
+    // Artwork mode, all libraries: only use the N highest community-rated titles of each library (null = all).
+    public int? TopRatedCount { get; set; }
+
     public List<LibrarySetting> Libraries { get; set; } = new();
 }
