@@ -37,6 +37,14 @@ public class LibrarySetting
 
     // Draw the library name on the cover using the uploaded template (artwork mode only).
     public bool UseTemplate { get; set; }
+
+    // Artwork mode skips titles rated below this (null = no minimum), and any title listed in ExcludedItemIds.
+    public double? MinRating { get; set; }
+
+    // With a minimum set, also skip titles that have no rating.
+    public bool SkipUnrated { get; set; }
+
+    public List<Guid> ExcludedItemIds { get; set; } = new();
 }
 
 public class PluginConfiguration : BasePluginConfiguration

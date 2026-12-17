@@ -34,19 +34,31 @@ public class ContentArtworkSource : ICoverSource
         return Enumerable.Range(0, max).Select(i => sorted[(int)((long)i * sorted.Count / max)]).ToList();
     }
 
-    public IReadOnlyList<string> GetCandidates(LibrarySetting library)
+    public static bool IsAllowed(LibrarySetting library, Guid itemId, float? rating)
     {
-        // Items inside a library: query by ancestor (the library folder), recursive.
-        var types = TypesFor(library);
-        if (types.Count == 0)
+        if (library.ExcludedItemIds.Contains(itemId))
         {
-            return Array.Empty<string>();
+            return false;
         }
 
-        var folder = _libraryManager.GetItemById(library.LibraryId);
+        if (library.MinRating is { } min)
+        {
+            return rating is null ? !library.SkipUnrated : rating >= min;
+        }
+
+        return true;
+    }
+
+    /// <summary>Every title in the library (id, name, rating), for the page's blocklist; ignores the filters.</summary>
+    public IReadOnlyList<(Guid Id, string Name, float? Rating)> GetTitles(Guid libraryId)
+        => Items(libraryId).Select(i => (i.Id, i.Name ?? string.Empty, i.CommunityRating)).OrderBy(t => t.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    private IEnumerable<BaseItem> Items(Guid libraryId)
+    {
+        var folder = _libraryManager.GetItemById(libraryId);
         if (folder is null)
         {
-            return Array.Empty<string>();
+            return Array.Empty<BaseItem>();
         }
 
         var query = new InternalItemsQuery
@@ -56,9 +68,20 @@ public class ContentArtworkSource : ICoverSource
             Limit = 5000,
         };
 
-        var paths = new List<string>();
         // The parents overload expands a CollectionFolder into its physical folders (TopParentIds).
-        foreach (var item in _libraryManager.GetItemList(query, new List<BaseItem> { folder }))
+        return _libraryManager.GetItemList(query, new List<BaseItem> { folder });
+    }
+
+    public IReadOnlyList<string> GetCandidates(LibrarySetting library)
+    {
+        var types = TypesFor(library);
+        if (types.Count == 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        var paths = new List<string>();
+        foreach (var item in Items(library.LibraryId).Where(i => IsAllowed(library, i.Id, i.CommunityRating)))
         {
             foreach (var type in types)
             {

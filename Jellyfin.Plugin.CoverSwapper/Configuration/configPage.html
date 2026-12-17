@@ -32,6 +32,11 @@
     #CoverSwapperPage .csThumb { position: relative; width: 9em; height: 5.6em; border-radius: .35em; overflow: hidden; background: rgba(128,128,128,.25); }
     #CoverSwapperPage .csThumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     #CoverSwapperPage .csDel { position: absolute; top: .25em; right: .25em; width: 1.8em; height: 1.8em; border: 0; border-radius: 50%; background: rgba(0,0,0,.7); color: #fff; font-size: 1.1em; line-height: 1; cursor: pointer; }
+    #CoverSwapperPage .csPicker { margin-top: .8em; }
+    #CoverSwapperPage .csPickList { max-height: 22em; overflow-y: auto; border: 1px solid rgba(128,128,128,.25); border-radius: .4em; padding: .3em; }
+    #CoverSwapperPage .csPickRow { display: flex; align-items: center; gap: .7em; padding: .25em .4em; cursor: pointer; }
+    #CoverSwapperPage .csPickRow img { width: 2.2em; height: 3.2em; object-fit: cover; border-radius: .2em; background: rgba(128,128,128,.25); }
+    #CoverSwapperPage .csPickRow span:nth-of-type(1) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #CoverSwapperPage .csEmpty { opacity: .7; padding: 1em 0; }
   </style>
   <div data-role="content">
@@ -152,6 +157,40 @@
         loadThumbs(d);
       }
 
+      function updPickCount(d) { d.querySelector('.csPickCount').textContent = d._excluded.length ? d._excluded.length + ' title(s) skipped' : ''; }
+
+      function wirePicker(d) {
+        var panel = d.querySelector('.csPicker'), list = d.querySelector('.csPickList'), loaded = false;
+        updPickCount(d);
+        d.querySelector('.csPickBtn').addEventListener('click', function () {
+          var show = panel.style.display === 'none';
+          panel.style.display = show ? '' : 'none';
+          if (!show || loaded) { return; }
+          loaded = true;
+          list.innerHTML = '<div class="csMuted">Loading titles...</div>';
+          fetch(ApiClient.getUrl('CoverSwapper/Titles/' + d.dataset.id), { headers: authHeaders() }).then(function (r) { return r.ok ? r.json() : []; }).then(function (titles) {
+            list.innerHTML = titles.length ? '' : '<div class="csMuted">No titles found.</div>';
+            titles.forEach(function (t) {
+              var row = document.createElement('label');
+              row.className = 'csPickRow';
+              row.dataset.name = t.name.toLowerCase();
+              row.innerHTML = '<input type="checkbox"' + (d._excluded.indexOf(norm(t.id)) >= 0 ? ' checked' : '') + '><img loading="lazy" alt="" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Primary', { maxWidth: 80 }) + '"><span>' + esc(t.name) + '</span><span class="csMuted">' + (t.rating == null ? 'unrated' : t.rating.toFixed(1)) + '</span>';
+              row.querySelector('input').addEventListener('change', function (e) {
+                var id = norm(t.id), i = d._excluded.indexOf(id);
+                if (e.target.checked && i < 0) { d._excluded.push(id); }
+                if (!e.target.checked && i >= 0) { d._excluded.splice(i, 1); }
+                updPickCount(d);
+              });
+              list.appendChild(row);
+            });
+          });
+        });
+        d.querySelector('.csPickFilter').addEventListener('input', function (e) {
+          var q = e.target.value.toLowerCase();
+          Array.prototype.forEach.call(list.querySelectorAll('.csPickRow'), function (r) { r.style.display = r.dataset.name.indexOf(q) >= 0 ? '' : 'none'; });
+        });
+      }
+
       function render(folders, cfg) {
         var byId = {};
         (cfg.Libraries || []).forEach(function (l) { byId[norm(l.LibraryId)] = l; });
@@ -182,13 +221,23 @@
             '<div class="csImagesRow"><h4>Images to use</h4><div class="csChecks">' +
               check('csBackdrops', 'Backdrops', s.UseBackdrops !== false) + check('csPosters', 'Posters', s.UsePosters) +
               check('csThumbs', 'Thumbs', s.UseThumbs) + check('csBanners', 'Banners', s.UseBanners) +
-            '</div></div>' +
+            '</div>' +
+              '<h4>Skip bad titles</h4>' +
+              '<div class="csRow">' +
+                '<div class="inputContainer"><input is="emby-input" type="number" class="csMinRating" min="0" max="10" step="0.1" label="Minimum rating (0-10, blank = no minimum)" value="' + (s.MinRating == null ? '' : esc(s.MinRating)) + '"></div>' +
+                '<div>' + check('csSkipUnrated', 'Also skip unrated titles', s.SkipUnrated) + '</div>' +
+              '</div>' +
+              '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Choose titles to skip</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
+              '<div class="csPicker" style="display:none"><input is="emby-input" type="text" class="csPickFilter" label="Filter titles"><div class="csPickList"></div></div>' +
+            '</div>' +
             '<h4>Options</h4><div class="csChecks">' +
               check('csRandom', 'Random order', s.Random) +
               '<span>' + check('csUseTemplate', 'Apply template', s.UseTemplate) + '<span class="csHint csTplHint"></span></span>' +
             '</div>';
           box.appendChild(d);
+          d._excluded = (s.ExcludedItemIds || []).map(norm);
           wireImages(d);
+          wirePicker(d);
           d.querySelector('.csSource').addEventListener('change', function () { syncCard(d); });
           d.querySelector('.csEnabled').addEventListener('change', function () { syncCard(d); });
         });
@@ -247,6 +296,9 @@
               UseThumbs: d.querySelector('.csThumbs').checked,
               UseBanners: d.querySelector('.csBanners').checked,
               UseTemplate: d.querySelector('.csUseTemplate').checked,
+              MinRating: d.querySelector('.csMinRating').value === '' ? null : parseFloat(d.querySelector('.csMinRating').value),
+              SkipUnrated: d.querySelector('.csSkipUnrated').checked,
+              ExcludedItemIds: d._excluded,
               NextIndex: o.NextIndex || 0,
               BackupImagePath: o.BackupImagePath || null,
               LastImagePath: o.LastImagePath || null
