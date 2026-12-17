@@ -40,53 +40,14 @@ public class ContentArtworkSource : ICoverSource
         return Enumerable.Range(0, max).Select(i => sorted[(int)((long)i * sorted.Count / max)]).ToList();
     }
 
-    public static bool IsAllowed(PluginConfiguration cfg, LibrarySetting library, Guid itemId, float? rating, float? criticRating = null)
-        => !library.ExcludedItemIds.Contains(itemId) && PassesRatings(cfg, rating, criticRating);
-
-    public static bool PassesRatings(PluginConfiguration cfg, float? rating, float? criticRating)
-    {
-        if (cfg.MinRating is { } min && !(rating is null ? !cfg.SkipUnrated : rating >= min))
-        {
-            return false;
-        }
-
-        if (cfg.MinCriticRating is { } minCritic && !(criticRating is null ? !cfg.SkipUnrated : criticRating >= minCritic))
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    /// <summary>Keeps the topN highest community-rated titles (unrated last); everything when topN is null or not positive.</summary>
-    public static IReadOnlyList<T> TopRated<T>(IEnumerable<T> items, Func<T, float?> rating, int? topN)
-    {
-        if (topN is not > 0)
-        {
-            return items.ToList();
-        }
-
-        return items.OrderByDescending(i => rating(i) ?? float.MinValue).Take(topN.Value).ToList();
-    }
-
-    /// <summary>The titles covers may come from: not skipped, passing the rating minimums, then the top N by rating.</summary>
-    public static IReadOnlyList<T> SelectPool<T>(IEnumerable<T> items, PluginConfiguration cfg, LibrarySetting library, Func<T, Guid> id, Func<T, float?> rating, Func<T, float?> critic)
-        => TopRated(items.Where(i => IsAllowed(cfg, library, id(i), rating(i), critic(i))), rating, cfg.TopRatedCount);
-
-    /// <summary>What the skip list shows: the pool, plus skipped titles that would otherwise pass (so they can be un-skipped).</summary>
-    public static IReadOnlyList<T> SkipListView<T>(IEnumerable<T> items, PluginConfiguration cfg, LibrarySetting library, Func<T, Guid> id, Func<T, float?> rating, Func<T, float?> critic)
-    {
-        var all = items.ToList();
-        var pool = SelectPool(all, cfg, library, id, rating, critic).ToHashSet();
-        return all.Where(i => pool.Contains(i) || (library.ExcludedItemIds.Contains(id(i)) && PassesRatings(cfg, rating(i), critic(i)))).ToList();
-    }
+    public static bool IsAllowed(LibrarySetting library, Guid itemId) => !library.ExcludedItemIds.Contains(itemId);
 
     /// <summary>The titles shown in the page's skip list (id, name, rating), by name; see SkipListView. Uses the saved settings.</summary>
     public IReadOnlyList<(Guid Id, string Name, float? Rating)> GetTitles(Guid libraryId)
     {
         var cfg = _config();
         var library = cfg.Libraries.FirstOrDefault(l => l.LibraryId == libraryId) ?? new LibrarySetting { LibraryId = libraryId };
-        return SkipListView(Items(libraryId), cfg, library, i => i.Id, i => i.CommunityRating, i => i.CriticRating)
+        return Items(libraryId).Where(i => IsAllowed(library, i.Id))
             .Select(i => (i.Id, i.Name ?? string.Empty, i.CommunityRating))
             .OrderBy(t => t.Item2, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -121,7 +82,7 @@ public class ContentArtworkSource : ICoverSource
 
         var paths = new List<string>();
         var cfg = _config();
-        foreach (var item in SelectPool(Items(library.LibraryId), cfg, library, i => i.Id, i => i.CommunityRating, i => i.CriticRating))
+        foreach (var item in Items(library.LibraryId).Where(i => IsAllowed(library, i.Id)))
         {
             foreach (var type in types)
             {

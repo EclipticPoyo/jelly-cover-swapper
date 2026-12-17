@@ -74,20 +74,6 @@
           </div>
         </div>
 
-        <div class="csCard" id="csFilter">
-          <h3>Skip low-rated titles</h3>
-          <div class="csMuted">Applies to every library in artwork mode. The minimum rating uses each title's community rating (the 0-10 score from TMDB and similar sources); parental ratings are never used. You can also pick individual titles to skip inside each library.</div>
-          <div class="csRow">
-            <div class="inputContainer"><input is="emby-input" type="number" id="csMinRating" min="0" max="10" step="0.1" label="Minimum rating (0-10, blank = no minimum)"></div>
-            <div class="inputContainer"><input is="emby-input" type="number" id="csMinCritic" min="0" max="100" step="1" label="Minimum critic rating (0-100, blank = none)"></div>
-          </div>
-          <div class="csRow">
-            <div class="inputContainer"><input is="emby-input" type="number" id="csTopCount" min="1" step="1" label="Only the top N rated titles per library (blank = all)"></div>
-            <div><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="csSkipUnrated"><span>Also skip titles with no rating</span></label></div>
-          </div>
-          <div class="csMuted">Critic rating only exists for titles with metadata that includes it (for example from the OMDb plugin); with a minimum set, titles lacking one are skipped only if the checkbox is ticked.</div>
-        </div>
-
         <h3 class="csSectionTitle">Libraries</h3>
         <div id="csLibraries"></div>
 
@@ -247,7 +233,7 @@
             '</div>' +
             '<div class="csImagesRow"><h4>Images to use</h4><div class="csChecks">' +
               check('csBackdrops', 'Backdrops', s.UseBackdrops !== false) + check('csPosters', 'Posters', s.UsePosters) +
-              check('csThumbs', 'Thumbs', s.UseThumbs) + check('csBanners', 'Banners', s.UseBanners) +
+              check('csUseThumbs', 'Thumbs', s.UseThumbs) + check('csBanners', 'Banners', s.UseBanners) +
             '</div>' +
               '<h4>Titles to skip</h4>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Choose titles to skip</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
@@ -293,10 +279,6 @@
           .then(function (r) {
             page.querySelector('#csInterval').value = r[1].IntervalMinutes || 30;
             page.querySelector('#csApplyAll').checked = !!r[1].ApplyTemplateToAll;
-            page.querySelector('#csMinRating').value = r[1].MinRating == null ? '' : r[1].MinRating;
-            page.querySelector('#csSkipUnrated').checked = !!r[1].SkipUnrated;
-            page.querySelector('#csMinCritic').value = r[1].MinCriticRating == null ? '' : r[1].MinCriticRating;
-            page.querySelector('#csTopCount').value = r[1].TopRatedCount == null ? '' : r[1].TopRatedCount;
             render(r[0], r[1]);
           });
       }
@@ -316,12 +298,6 @@
           (cfg.Libraries || []).forEach(function (l) { old[norm(l.LibraryId)] = l; });
           cfg.IntervalMinutes = Math.max(1, parseInt(page.querySelector('#csInterval').value, 10) || 30);
           cfg.ApplyTemplateToAll = page.querySelector('#csApplyAll').checked;
-          var mr = page.querySelector('#csMinRating').value;
-          cfg.MinRating = mr === '' ? null : parseFloat(mr);
-          cfg.SkipUnrated = page.querySelector('#csSkipUnrated').checked;
-          var mc = page.querySelector('#csMinCritic').value, tc = page.querySelector('#csTopCount').value;
-          cfg.MinCriticRating = mc === '' ? null : parseFloat(mc);
-          cfg.TopRatedCount = tc === '' ? null : Math.max(1, parseInt(tc, 10));
           cfg.Libraries = Array.prototype.map.call(box.querySelectorAll('.csLib'), function (d) {
             var o = old[norm(d.dataset.id)] || {};
             return {
@@ -332,8 +308,9 @@
               Random: d.querySelector('.csRandom').checked,
               UseBackdrops: d.querySelector('.csBackdrops').checked,
               UsePosters: d.querySelector('.csPosters').checked,
-              UseThumbs: d.querySelector('.csThumbs').checked,
+              UseThumbs: d.querySelector('.csUseThumbs').checked,
               UseBanners: d.querySelector('.csBanners').checked,
+              BestPercent: o.BestPercent == null ? 25 : o.BestPercent,
               ExcludedItemIds: d._excluded,
               NextIndex: o.NextIndex || 0,
               BackupImagePath: o.BackupImagePath || null,

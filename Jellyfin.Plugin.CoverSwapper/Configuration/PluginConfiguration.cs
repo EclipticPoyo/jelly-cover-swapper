@@ -38,6 +38,9 @@ public class LibrarySetting
     // Artwork mode never uses the titles listed here.
 
     public List<Guid> ExcludedItemIds { get; set; } = new();
+
+    // Artwork mode draws only from the best this-percent of titles by score (0 = every title).
+    public int BestPercent { get; set; } = 25;
 }
 
 public class PluginConfiguration : BasePluginConfiguration
@@ -47,17 +50,6 @@ public class PluginConfiguration : BasePluginConfiguration
     // Draw the library name on every artwork-mode cover using the uploaded template (on by default).
     public bool ApplyTemplateToAll { get; set; } = true;
 
-    // Artwork mode, all libraries: skip titles whose community rating is below this (null = no minimum).
-    public double? MinRating { get; set; }
-
-    // With a minimum set, also skip titles that have no community rating.
-    public bool SkipUnrated { get; set; }
-
-    // Artwork mode, all libraries: skip titles whose critic rating (0-100, needs OMDb-style metadata) is below this.
-    public double? MinCriticRating { get; set; }
-
-    // Artwork mode, all libraries: only use the N highest community-rated titles of each library (null = all).
-    public int? TopRatedCount { get; set; }
 
     public List<LibrarySetting> Libraries { get; set; } = new();
 }
