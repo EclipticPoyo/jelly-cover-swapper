@@ -41,6 +41,7 @@ public class CoverRotator
     public async Task<int> RestoreAllAsync(PluginConfiguration cfg, CancellationToken ct)
     {
         var restored = 0;
+        var ids = new List<Guid>();
         foreach (var lib in cfg.Libraries.Where(l => l.BackupImagePath is not null))
         {
             if (await _applier.RestoreAsync(lib, ct).ConfigureAwait(false))
@@ -48,9 +49,11 @@ public class CoverRotator
                 lib.Enabled = false;
                 lib.LastImagePath = null;
                 restored++;
+                ids.Add(lib.LibraryId);
             }
         }
 
+        await _applier.NotifyAsync(ids, ct).ConfigureAwait(false);
         return restored;
     }
 
@@ -88,8 +91,12 @@ public class CoverRotator
         }
     }
 
+    // Picking is cheap and uses the shared Random, so it runs in order. Composing and saving is the slow part, so every library
+    // does that at the same time, and clients are told once at the end so all the covers change together.
     public async Task RotateAsync(PluginConfiguration cfg, CancellationToken ct)
     {
+        var changed = new List<Guid>();
+        var work = new List<(LibrarySetting Lib, string Path, int Next)>();
         foreach (var lib in cfg.Libraries)
         {
             ct.ThrowIfCancellationRequested();
@@ -97,9 +104,9 @@ public class CoverRotator
             {
                 if (!lib.Enabled)
                 {
-                    if (lib.BackupImagePath is not null)
+                    if (lib.BackupImagePath is not null && await _applier.RestoreAsync(lib, ct).ConfigureAwait(false))
                     {
-                        await _applier.RestoreAsync(lib, ct).ConfigureAwait(false);
+                        changed.Add(lib.LibraryId);
                     }
 
                     continue;
@@ -113,18 +120,12 @@ public class CoverRotator
 
                 await _applier.BackupIfNeededAsync(lib, ct).ConfigureAwait(false);
                 var (path, next) = ImagePicker.Pick(candidates, lib.NextIndex, lib.Random, lib.LastImagePath, _rng);
-                if (candidates.Count == 1 && path == lib.LastImagePath)
+                if (path is null || (candidates.Count == 1 && path == lib.LastImagePath))
                 {
                     continue;
                 }
 
-                if (path is null || !await _applier.ApplyAsync(lib.LibraryId, ComposeIfWanted(cfg, lib, path), ct).ConfigureAwait(false))
-                {
-                    continue;
-                }
-
-                lib.NextIndex = next;
-                lib.LastImagePath = path;
+                work.Add((lib, path, next));
             }
             catch (OperationCanceledException)
             {
@@ -134,6 +135,34 @@ public class CoverRotator
             {
                 _logger.LogError(ex, "Cover rotation failed for library {Library}", lib.LibraryId);
             }
+        }
+
+        var results = await Task.WhenAll(work.Select(w => ApplyOneAsync(cfg, w.Lib, w.Path, w.Next, ct))).ConfigureAwait(false);
+        changed.AddRange(results.Where(id => id.HasValue).Select(id => id!.Value));
+        await _applier.NotifyAsync(changed, ct).ConfigureAwait(false);
+    }
+
+    private async Task<Guid?> ApplyOneAsync(PluginConfiguration cfg, LibrarySetting lib, string path, int next, CancellationToken ct)
+    {
+        try
+        {
+            if (!await _applier.ApplyAsync(lib.LibraryId, ComposeIfWanted(cfg, lib, path), ct).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            lib.NextIndex = next;
+            lib.LastImagePath = path;
+            return lib.LibraryId;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Cover rotation failed for library {Library}", lib.LibraryId);
+            return null;
         }
     }
 }

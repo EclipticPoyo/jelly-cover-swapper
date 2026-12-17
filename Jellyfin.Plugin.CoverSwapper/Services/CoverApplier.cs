@@ -15,6 +15,9 @@ public interface ICoverApplier
     Task<bool> RestoreAsync(LibrarySetting library, CancellationToken ct);
 
     Task BackupIfNeededAsync(LibrarySetting library, CancellationToken ct);
+
+    /// <summary>Tells connected clients these libraries changed, once, so they all redraw together.</summary>
+    Task NotifyAsync(IReadOnlyCollection<Guid> libraryIds, CancellationToken ct) => Task.CompletedTask;
 }
 
 public class CoverApplier : ICoverApplier
@@ -78,7 +81,6 @@ public class CoverApplier : ICoverApplier
             await using var stream = File.OpenRead(imagePath);
             await _providerManager.SaveImage(item, stream, MimeFor(imagePath), ImageType.Primary, null, ct).ConfigureAwait(false);
             await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, ct).ConfigureAwait(false);
-            await NotifyClientsAsync(libraryId, ct).ConfigureAwait(false);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -105,9 +107,9 @@ public class CoverApplier : ICoverApplier
     }
 
     // Jellyfin batches its own "library changed" message; sending it now lets connected clients (and the optional client script) redraw the cover straight away.
-    private async Task NotifyClientsAsync(Guid libraryId, CancellationToken ct)
+    public async Task NotifyAsync(IReadOnlyCollection<Guid> libraryIds, CancellationToken ct)
     {
-        if (_sessions is null || _users is null)
+        if (_sessions is null || _users is null || libraryIds.Count == 0)
         {
             return;
         }
@@ -115,12 +117,12 @@ public class CoverApplier : ICoverApplier
         try
         {
             var ids = _users.GetUsers().Select(u => u.Id).ToList();
-            var info = new LibraryUpdateInfo { ItemsUpdated = new[] { libraryId.ToString("N") } };
+            var info = new LibraryUpdateInfo { ItemsUpdated = libraryIds.Select(i => i.ToString("N")).ToArray() };
             await _sessions.SendMessageToUserSessions(ids, SessionMessageType.LibraryChanged, info, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogDebug(ex, "Could not notify clients about the new cover for {Library}", libraryId);
+            _logger.LogDebug(ex, "Could not notify clients about the new covers");
         }
     }
 
