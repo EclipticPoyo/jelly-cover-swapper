@@ -57,19 +57,19 @@
     <div class="content-primary csWrap">
       <form id="CoverSwapperForm">
         <h2>Cover Swapper</h2>
-        <p class="csIntro">Changes each enabled library's cover on a schedule, using the library's own artwork or images you upload.</p>
+        <p class="csIntro">Rotates each enabled library's cover on a schedule.</p>
 
         <div class="csCard" id="csSchedule">
           <h3>Schedule</h3>
           <div class="csRow">
             <div class="inputContainer"><input is="emby-input" type="number" id="csInterval" min="1" max="10080" step="1" label="Change covers every (minutes)"></div>
-            <div class="csMuted" style="align-self:center">Applies when you save.</div>
+            
           </div>
         </div>
 
         <div class="csCard" id="csTemplate">
           <h3>Library name on covers</h3>
-          <div class="csMuted">Draw each library's name on its cover using a template from Figurehead (choose <b>Export template</b> there, then upload the file here). Templates only apply to libraries using their own artwork.</div>
+          <div class="csMuted">Upload a template exported from Figurehead to draw each library's name on its cover.</div>
           <div class="csTplBody">
             <div class="csTplActions">
               <input type="file" id="csTemplateFile" class="csFile" accept=".coverswap,.zip">
@@ -90,7 +90,7 @@
 
         <div class="csCard" id="csRatings">
           <h3>Scoring</h3>
-          <div class="csMuted">Each title gets a score from 0 to 10. Anime use their AniList score. Movies and shows use their IMDb rating (needs a free OMDb key), then TMDB (needs a TMDB key), then Jellyfin's own rating. IMDb and TMDB ratings with few votes are pulled down toward 6, so a niche title with a handful of perfect votes does not rank high. Titles a user has favourited get +1. Scores are fetched by the "Refresh title scores" scheduled task (weekly and at server start) and kept for 30 days.</div>
+          <div class="csMuted">Titles are scored 0 to 10 from AniList (anime), then IMDb, TMDB or Jellyfin's own rating. Favourites get +1. Keys are optional but give better scores.</div>
           <div class="csRow">
             <div class="inputContainer"><input is="emby-input" type="password" id="csTmdbKey" autocomplete="off" label="TMDB API key (optional)"></div>
             <div class="inputContainer"><input is="emby-input" type="password" id="csOmdbKey" autocomplete="off" label="OMDb API key (optional, for IMDb ratings)"></div>
@@ -132,9 +132,9 @@
         d.querySelector('.csFolderRow').style.display = folder ? '' : 'none';
         d.querySelector('.csImagesRow').style.display = folder ? 'none' : '';
         var all = page.querySelector('#csApplyAll').checked;
-        d.querySelector('.csTplHint').textContent = folder && all && hasTemplate ? 'Templates only apply to a library\'s own artwork' : '';
+        d.querySelector('.csTplHint').textContent = folder && all && hasTemplate ? 'Names are only drawn on a library\'s own artwork' : '';
         d.classList.toggle('csOff', !d.querySelector('.csEnabled').checked);
-        d.querySelector('.csKeyNote').textContent = (page.querySelector('#csTmdbKey').value.trim() || page.querySelector('#csOmdbKey').value.trim()) ? '' : 'Movies and shows use Jellyfin\'s own ratings until you add an OMDb or TMDB key.';
+        d.querySelector('.csKeyNote').textContent = (page.querySelector('#csTmdbKey').value.trim() || page.querySelector('#csOmdbKey').value.trim()) ? '' : 'Add an OMDb or TMDB key for better movie and show scores.';
       }
       function syncAll() { Array.prototype.forEach.call(box.querySelectorAll('.csLib'), syncCard); }
 
@@ -292,9 +292,9 @@
       function updateUsedCount(d) {
         var rows = d._rows || [], n = rows.length;
         var used = rows.filter(function (x) { return isUsed(d, x.t); }).length;
-        d.querySelector('.csUsedCount').innerHTML = !d._titles ? 'Change a setting or click Review titles to see how many titles are used.' :
+        d.querySelector('.csUsedCount').innerHTML = !d._titles ? 'Click Review titles to see which titles are used.' :
           !n ? 'No titles found in this library.' :
-          '<b>' + used + ' of ' + n + ' titles</b> are used.' + (used === 0 ? ' No title is used, so this library\'s cover will not change until you loosen these settings.' : '');
+          '<b>' + used + ' of ' + n + ' titles</b> are used.' + (used === 0 ? ' Nothing will change until you loosen these settings.' : '');
       }
 
       function applyView(d) {
@@ -391,7 +391,7 @@
               '</select></div>' +
             '</div>' +
             '<div class="csFolderRow"><h4>Uploaded images</h4>' +
-              '<div class="csMuted">Upload jpg, png or webp images, or a zip of them. One image stays as the cover; two or more rotate.</div>' +
+              '<div class="csMuted">jpg, png, webp or a zip of them. Two or more rotate.</div>' +
               '<input type="file" class="csUpFile csFile" accept=".jpg,.jpeg,.png,.webp,.zip" multiple>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csUpBtn"><span>Add images</span></button></div>' +
               '<div class="csError csUpError" role="alert"></div>' +
@@ -403,7 +403,7 @@
                 check('csUseThumbs', 'Thumbs', s.UseThumbs) + check('csBanners', 'Banners', s.UseBanners) +
               '</div>' +
               '<h4>Which titles to use</h4>' +
-              '<div class="csMuted">Set a minimum score, a top percentage, or both; the minimum applies first. Titles without a score are left out while either is set.</div>' +
+              '<div class="csMuted">Titles without a score are left out while a minimum or top % is set.</div>' +
               '<div class="csRow">' +
                 '<div class="inputContainer"><input is="emby-input" type="number" class="csMin" min="0" max="10" step="0.1" label="Minimum score (0-10, blank for none)"></div>' +
                 '<div class="inputContainer"><input is="emby-input" type="number" class="csBest" min="0" max="100" step="1" label="Use only the top % of titles (0 for all)"></div>' +
@@ -412,7 +412,7 @@
               '<div class="csUsedCount"></div>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Review titles</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
               '<div class="csPicker" style="display:none">' +
-                '<div class="csMuted">Each row shows whether a title is used, and why. Tick or untick a title to override the score settings: a title you tick that would not be used is whitelisted, and one you untick that would be used is blacklisted. Putting a title back the way the score settings have it clears your choice. Changes apply when you save.' +
+                '<div class="csMuted">Tick or untick a title to whitelist or blacklist it. Changes apply when you save.</div>' +
                 '<div class="csPickBar">' +
                   '<div class="selectContainer"><select is="emby-select" class="csPickShow" label="Show"><option value="all" selected>All titles</option><option value="used">Used</option><option value="out">Not used</option><option value="whitelist">Whitelist</option><option value="blacklist">Blacklist</option></select></div>' +
                   '<div class="selectContainer"><select is="emby-select" class="csPickSort" label="Sort by"><option value="score" selected>Score (high to low)</option><option value="name">Name</option></select></div>' +
@@ -423,7 +423,7 @@
               '</div>' +
             '</div>' +
             '<h4>Cover order</h4><div class="csChecks">' +
-              check('csRandom', 'Shuffle (otherwise covers cycle in order)', s.Random) +
+              check('csRandom', 'Shuffle', s.Random) +
               '<span class="csHint csTplHint"></span>' +
             '</div>';
           box.appendChild(d);
@@ -444,7 +444,7 @@
         page.querySelector('#csTemplatePreview').style.display = on ? '' : 'none';
         page.querySelector('#csTemplateEmpty').style.display = on ? 'none' : '';
         page.querySelector('#csTemplateRemove').style.display = on ? '' : 'none';
-        page.querySelector('#csTemplateState').textContent = on ? 'Template loaded. Upload another file to replace it.' : 'No template yet.';
+        page.querySelector('#csTemplateState').textContent = on ? 'Template loaded.' : 'No template yet.';
         page.querySelector('#csTemplateChoose').querySelector('span').textContent = on ? 'Replace template' : 'Upload template';
       }
 

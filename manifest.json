@@ -9,6 +9,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.3.18.0",
+                "changelog": "Settings page text shortened; new plugin image",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/EclipticPoyo/jelly-cover-swapper/releases/download/v0.3.18.0/cover-swapper_0.3.18.0.zip",
+                "checksum": "E43C28670745AB1062C437B8B281969C",
+                "timestamp": "2026-12-17T14:51:48Z"
+            },
+            {
                 "version": "0.3.17.0",
                 "changelog": "Web client script: holds the old cover while the new one loads, then crossfades, with all libraries together; finds swaps by polling if it missed the live message; debug logging via localStorage.csDebug=1",
                 "targetAbi": "12.0.0.0",
