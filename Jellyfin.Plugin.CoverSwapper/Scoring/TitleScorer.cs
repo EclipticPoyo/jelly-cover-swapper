@@ -14,15 +14,50 @@ public class TitleScorer
         _map = map;
     }
 
-    public double? Score(TitleInfo title)
+    /// <summary>A score and where it came from, for showing next to each title.</summary>
+    public record Detail(double? Score, string Source);
+
+    public double? Score(TitleInfo title) => Explain(title).Score;
+
+    public Detail Explain(TitleInfo title)
     {
         double? aniList = null;
-        if (title.ResolveAniListId(_map) is { } id && _aniList.Get(id) is { Score: { } s })
+        var aniListId = title.ResolveAniListId(_map);
+        var entry = aniListId is { } id ? _aniList.Get(id) : null;
+        if (entry is { Score: { } s })
         {
             aniList = s;
         }
 
         var tmdb = title.TmdbKey is { } key ? _tmdb.Get(key) : null;
-        return TitleScore.Compute(aniList, tmdb, title.CommunityRating, title.IsFavourite);
+        var score = TitleScore.Compute(aniList, tmdb, title.CommunityRating, title.IsFavourite);
+
+        string basis;
+        if (aniList is not null)
+        {
+            basis = $"AniList #{aniListId}";
+        }
+        else if (tmdb is { Votes: > 0 })
+        {
+            basis = $"TMDB {tmdb.Average:0.0} from {tmdb.Votes} votes";
+        }
+        else if (title.CommunityRating is not null)
+        {
+            basis = "Jellyfin rating";
+        }
+        else
+        {
+            basis = "no score data";
+        }
+
+        var hasAnimeId = title.AniListId is not null || title.AniDbId is not null || title.MalId is not null;
+        string? note = null;
+        if (aniList is null && hasAnimeId)
+        {
+            note = aniListId is null ? "no AniList match" : entry is null ? "AniList not fetched yet" : "AniList has no score";
+        }
+
+        var text = note is null ? basis : basis == "no score data" ? note : $"{basis}; {note}";
+        return new Detail(score, title.IsFavourite ? text + " + favourite" : text);
     }
 }
