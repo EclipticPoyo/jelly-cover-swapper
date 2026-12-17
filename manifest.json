@@ -8,6 +8,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.3.4.0",
+                "changelog": "Apply template is now one global setting, on by default",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/EclipticPoyo/jelly-cover-swapper/releases/download/v0.3.4.0/cover-swapper_0.3.4.0.zip",
+                "checksum": "F5CE785A2B21084F04E1D05F9C82C5A5",
+                "timestamp": "2026-12-17T03:35:28Z"
+            },
+            {
                 "version": "0.3.3.0",
                 "changelog": "Apply template to all libraries with one switch, and set the rotation interval on the plugin page",
                 "targetAbi": "12.0.0.0",
