@@ -173,3 +173,28 @@ public class ReviewFixTests
     public void Spread_ReturnsAll_WhenUnderCap()
         => Assert.Equal(3, ContentArtworkSource.Spread(new[] { "a", "b", "c" }, 200).Count);
 }
+
+public class ImageTypeSelectionTests
+{
+    [Fact]
+    public void Default_IsBackdropsOnly()
+        => Assert.Equal(new[] { MediaBrowser.Model.Entities.ImageType.Backdrop }, ContentArtworkSource.TypesFor(new LibrarySetting()));
+
+    [Fact]
+    public void Flags_MapToImageTypes_InOrder()
+    {
+        var lib = new LibrarySetting { UseBackdrops = false, UsePosters = true, UseThumbs = true, UseBanners = true };
+        Assert.Equal(
+            new[]
+            {
+                MediaBrowser.Model.Entities.ImageType.Primary,
+                MediaBrowser.Model.Entities.ImageType.Thumb,
+                MediaBrowser.Model.Entities.ImageType.Banner,
+            },
+            ContentArtworkSource.TypesFor(lib));
+    }
+
+    [Fact]
+    public void NothingSelected_ReturnsEmpty()
+        => Assert.Empty(ContentArtworkSource.TypesFor(new LibrarySetting { UseBackdrops = false }));
+}

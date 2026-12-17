@@ -25,6 +25,15 @@ public class LibrarySetting
     public string? BackupImagePath { get; set; }
 
     public string? LastImagePath { get; set; }
+
+    // Which image types artwork mode pulls from the library's items.
+    public bool UseBackdrops { get; set; } = true;
+
+    public bool UsePosters { get; set; }
+
+    public bool UseThumbs { get; set; }
+
+    public bool UseBanners { get; set; }
 }
 
 public class PluginConfiguration : BasePluginConfiguration

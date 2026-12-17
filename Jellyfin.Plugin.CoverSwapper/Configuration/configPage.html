@@ -47,7 +47,12 @@
               '<option value="1"' + (folder ? ' selected' : '') + '>Folder of images</option>' +
             '</select></label><br>' +
             '<label>Folder path <input type="text" class="csFolder" style="width:28em" value="' + esc(s.FolderPath || '') + '"></label><br>' +
-            '<label><input type="checkbox" class="csRandom"' + (s.Random ? ' checked' : '') + '> Random order</label>';
+            '<label><input type="checkbox" class="csRandom"' + (s.Random ? ' checked' : '') + '> Random order</label><br>' +
+            '<span>Images (artwork mode): </span>' +
+            '<label><input type="checkbox" class="csBackdrops"' + (s.UseBackdrops === false ? '' : ' checked') + '> Backdrops</label> ' +
+            '<label><input type="checkbox" class="csPosters"' + (s.UsePosters ? ' checked' : '') + '> Posters</label> ' +
+            '<label><input type="checkbox" class="csThumbs"' + (s.UseThumbs ? ' checked' : '') + '> Thumbs</label> ' +
+            '<label><input type="checkbox" class="csBanners"' + (s.UseBanners ? ' checked' : '') + '> Banners</label>';
           box.appendChild(d);
         });
       }
@@ -78,6 +83,10 @@
               Source: parseInt(d.querySelector('.csSource').value, 10),
               FolderPath: d.querySelector('.csFolder').value || null,
               Random: d.querySelector('.csRandom').checked,
+              UseBackdrops: d.querySelector('.csBackdrops').checked,
+              UsePosters: d.querySelector('.csPosters').checked,
+              UseThumbs: d.querySelector('.csThumbs').checked,
+              UseBanners: d.querySelector('.csBanners').checked,
               NextIndex: o.NextIndex || 0,
               BackupImagePath: o.BackupImagePath || null,
               LastImagePath: o.LastImagePath || null

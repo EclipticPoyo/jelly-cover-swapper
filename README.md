@@ -8,7 +8,7 @@ Jellyfin 12+ plugin that rotates each library's cover image on a timer.
 
 ## Install (manual)
 `dotnet publish Jellyfin.Plugin.CoverSwapper -c Release`, copy `Jellyfin.Plugin.CoverSwapper.dll` into
-`<jellyfin data>/plugins/CoverSwapper_0.1.0.0/`, restart Jellyfin.
+`<jellyfin data>/plugins/CoverSwapper_0.1.1.0/`, restart Jellyfin.
 
 Clients cache cover images, so some may need a refresh to show a new cover.
 
