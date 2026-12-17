@@ -38,14 +38,14 @@
     #CoverSwapperPage .csPickBar > * { flex: 1 1 12em; min-width: 0; margin: 0; }
     #CoverSwapperPage .csPickList { max-height: 26em; overflow-y: auto; border: 1px solid rgba(128,128,128,.25); border-radius: .4em; padding: .3em; margin-top: .6em; }
     #CoverSwapperPage .csPickRow { display: flex; align-items: center; gap: .8em; padding: .3em .4em; cursor: pointer; border-radius: .3em; }
-    #CoverSwapperPage .csMode { flex: none; width: 8.5em; margin: 0; }
+    #CoverSwapperPage .csMode { flex: none; width: 7.5em; margin: 0; }
     #CoverSwapperPage .csPickRow:hover { background: rgba(128,128,128,.12); }
     #CoverSwapperPage .csPickRow img { width: 7em; height: 3.9375em; flex: none; object-fit: cover; border-radius: .2em; background: rgba(128,128,128,.25); }
     #CoverSwapperPage .csPickMain { flex: 1 1 auto; min-width: 0; }
     #CoverSwapperPage .csPickName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #CoverSwapperPage .csPickSrc { font-size: .8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #CoverSwapperPage .csPickScore { flex: none; width: 2.6em; text-align: right; font-weight: 600; }
-    #CoverSwapperPage .csPill { flex: none; width: 11.5em; text-align: center; font-size: .8em; padding: .25em .5em; border-radius: 1em; background: rgba(128,128,128,.22); }
+    #CoverSwapperPage .csPill { flex: none; width: 6.8em; text-align: center; font-size: .8em; padding: .25em .5em; border-radius: 1em; background: rgba(128,128,128,.22); }
     #CoverSwapperPage .csPill.csPillOn { background: rgba(70,170,100,.3); }
     #CoverSwapperPage .csPill.csPillPending { background: rgba(220,160,40,.3); }
     #CoverSwapperPage .csPickRow.csDim .csPickName, #CoverSwapperPage .csPickRow.csDim .csPickScore, #CoverSwapperPage .csPickRow.csDim img { opacity: .5; }
@@ -190,14 +190,22 @@
 
       function updPickCount(d) {
         var parts = [];
-        if (d._included.length) { parts.push(d._included.length + ' always used'); }
-        if (d._excluded.length) { parts.push(d._excluded.length + ' never used'); }
+        if (d._included.length) { parts.push(d._included.length + ' whitelisted'); }
+        if (d._excluded.length) { parts.push(d._excluded.length + ' blacklisted'); }
         d.querySelector('.csPickCount').textContent = parts.join(', ');
       }
 
       function fmtScore(v) { return v == null ? 'n/a' : v.toFixed(1); }
 
-      var STATUS_TEXT = { Used: 'Used', Skipped: 'Never use (your choice)', Always: 'Always use (your choice)', NoArt: 'No usable artwork', Unscored: 'No score yet', BelowMinimum: 'Below minimum score' };
+      // Short pill text, and the full reason shown on hover.
+      var STATUS_TEXT = {
+        Used: ['Used', 'Qualifies as a cover source'],
+        Skipped: ['Blacklisted', 'Blacklisted: never used, whatever its score'],
+        Always: ['Whitelisted', 'Whitelisted: always used, whatever its score'],
+        NoArt: ['No art', 'No usable artwork of the chosen types'],
+        Unscored: ['No score', 'No score yet, so it is left out while a minimum or top % is set'],
+        BelowMinimum: ['Below min', 'Scores below the minimum score']
+      };
 
       function currentBest(d) {
         var v = parseInt(d.querySelector('.csBest').value, 10);
@@ -220,14 +228,15 @@
       // The label and look of a row's status pill, from the server's reason and any unsaved tick.
       function pillFor(d, t) {
         var mode = modeOf(d, t);
-        if (mode !== savedMode(t)) { return { text: mode === 'never' ? 'Never use (save to apply)' : mode === 'always' ? 'Always use (save to apply)' : 'Back to automatic (save to apply)', cls: 'csPillPending' }; }
-        var text = t.status === 'OutsideTop' ? 'Outside the top ' + d._shown.best + '%' : (STATUS_TEXT[t.status] || t.status);
-        return { text: text, cls: t.status === 'Used' || t.status === 'Always' ? 'csPillOn' : '' };
+        if (mode !== savedMode(t)) { return { text: 'Unsaved', title: 'Changed to ' + (mode === 'auto' ? 'Automatic' : mode === 'always' ? 'Whitelist' : 'Blacklist') + '; applies when you save', cls: 'csPillPending' }; }
+        var st = t.status === 'OutsideTop' ? ['Not top ' + d._shown.best + '%', 'Scores outside the top ' + d._shown.best + '% of titles'] : (STATUS_TEXT[t.status] || [t.status, t.status]);
+        return { text: st[0], title: st[1], cls: t.status === 'Used' || t.status === 'Always' ? 'csPillOn' : '' };
       }
 
       function refreshRow(d, item) {
         var p = pillFor(d, item.t), pill = item.row.querySelector('.csPill');
         pill.textContent = p.text;
+        pill.title = p.title;
         pill.className = 'csPill ' + p.cls;
         item.row.classList.toggle('csDim', t_isOut(d, item.t));
       }
@@ -242,8 +251,8 @@
         d._rows = titles.map(function (t) {
           var row = document.createElement('label');
           row.className = 'csPickRow';
-          row.innerHTML = '<select class="csMode" title="Automatic follows the score settings; Always use ignores them; Never use skips the title">' +
-              '<option value="auto">Automatic</option><option value="always">Always use</option><option value="never">Never use</option></select>' +
+          row.innerHTML = '<select class="csMode" title="Automatic follows the score settings; Whitelist always uses the title; Blacklist never does">' +
+              '<option value="auto">Automatic</option><option value="always">Whitelist</option><option value="never">Blacklist</option></select>' +
             '<img loading="lazy" alt="" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Backdrop', { maxWidth: 240 }) + '">' +
             '<div class="csPickMain"><div class="csPickName">' + esc(t.name) + '</div><div class="csMuted csPickSrc" title="' + esc(t.source || '') + '">' + esc(t.source || '') + '</div></div>' +
             '<div class="csPickScore">' + fmtScore(t.score) + '</div><span class="csPill"></span>';
@@ -390,9 +399,9 @@
               '<div class="csQualify"></div>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Review titles</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
               '<div class="csPicker" style="display:none">' +
-                '<div class="csMuted">Each row shows why a title is or is not used. Set a title to Always use to keep it whatever its score, or Never use to skip it; Automatic clears your choice and follows the score settings (applies when you save).</div>' +
+                '<div class="csMuted">Each row shows why a title is or is not used. Whitelist a title to always use it whatever its score, or blacklist it to never use it. Automatic clears your choice and follows the score settings (applies when you save).</div>' +
                 '<div class="csPickBar">' +
-                  '<div class="selectContainer"><select is="emby-select" class="csPickShow" label="Show"><option value="all" selected>All titles</option><option value="used">Qualifying titles</option><option value="out">Titles not qualifying</option><option value="always">Always-use list</option><option value="never">Never-use list</option></select></div>' +
+                  '<div class="selectContainer"><select is="emby-select" class="csPickShow" label="Show"><option value="all" selected>All titles</option><option value="used">Qualifying titles</option><option value="out">Titles not qualifying</option><option value="always">Whitelist</option><option value="never">Blacklist</option></select></div>' +
                   '<div class="selectContainer"><select is="emby-select" class="csPickSort" label="Sort by"><option value="score" selected>Score, high to low</option><option value="name">Name</option></select></div>' +
                   '<div class="inputContainer"><input is="emby-input" type="text" class="csPickFilter" label="Search titles"></div>' +
                 '</div>' +
