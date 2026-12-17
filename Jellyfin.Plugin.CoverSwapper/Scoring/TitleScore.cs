@@ -2,14 +2,14 @@ namespace Jellyfin.Plugin.CoverSwapper.Scoring;
 
 public record TmdbRating(double Average, int Votes, DateTime Fetched);
 
-/// <summary>A 0-10 score per title: AniList as is, else IMDb as is, else vote-weighted TMDB, else the community rating; favourites get a bonus.</summary>
+/// <summary>A 0-10 score per title: AniList as is, else vote-weighted IMDb, else vote-weighted TMDB, else the community rating; favourites get a bonus.</summary>
 public static class TitleScore
 {
-    public const double TmdbPriorMean = 6.5;
-    public const double TmdbPriorVotes = 500;
+    // A rating with few votes is pulled toward this anchor; the pull is worth this many votes (TMDB users are noisy, so it is large).
+    public const double AnchorScore = 6.0;
+    public const double TmdbPriorVotes = 1000;
+    public const double ImdbPriorVotes = 100;
     public const double FavouriteBonus = 1.0;
-    public const int ImdbMinVotes = 500;
-    public const int TmdbMinVotes = 300;
 
     public static double? Compute(double? aniList, TmdbRating? tmdb, float? community, bool favourite, ImdbRating? imdb = null)
     {
@@ -18,14 +18,13 @@ public static class TitleScore
         {
             score = a;
         }
-        else if (imdb is { } i && i.Votes >= ImdbMinVotes)
+        else if (imdb is { Votes: > 0 } i)
         {
-            score = i.Rating;
+            score = Weighted(i.Rating, i.Votes, ImdbPriorVotes);
         }
-        else if (tmdb is { } t && t.Votes >= TmdbMinVotes)
+        else if (tmdb is { Votes: > 0 } t)
         {
-            // Bayesian average: few votes pull the score toward the prior, many votes leave it alone.
-            score = (t.Votes * t.Average + TmdbPriorVotes * TmdbPriorMean) / (t.Votes + TmdbPriorVotes);
+            score = Weighted(t.Average, t.Votes, TmdbPriorVotes);
         }
         else
         {
@@ -34,9 +33,13 @@ public static class TitleScore
 
         if (favourite)
         {
-            score = Math.Min(10, (score ?? TmdbPriorMean) + FavouriteBonus);
+            score = Math.Min(10, (score ?? 6.5) + FavouriteBonus);
         }
 
         return score;
     }
+
+    /// <summary>Bayesian weighted rating: few votes pull the score toward the anchor, many votes leave it alone.</summary>
+    private static double Weighted(double rating, int votes, double priorVotes)
+        => (votes * rating + priorVotes * AnchorScore) / (votes + priorVotes);
 }

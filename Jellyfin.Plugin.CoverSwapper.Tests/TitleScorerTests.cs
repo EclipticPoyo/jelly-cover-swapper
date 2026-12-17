@@ -45,7 +45,7 @@ public class TitleScorerTests : TempDirTests
     {
         _aniList.Set(11, new AniListEntry(null, DateTime.UtcNow));
         _tmdb.Set("tv:5", new TmdbRating(7.5, 900, DateTime.UtcNow));
-        Assert.Equal((900 * 7.5 + 500 * 6.5) / 1400, _scorer.Score(T(aniList: 11, tmdb: "5"))!.Value, 3);
+        Assert.Equal((900 * 7.5 + 1000 * 6.0) / 1900, _scorer.Score(T(aniList: 11, tmdb: "5"))!.Value, 3);
         Assert.Equal(6.1, _scorer.Score(T(aniList: 11, community: 6.1f))!.Value, 3);
     }
 
@@ -53,7 +53,7 @@ public class TitleScorerTests : TempDirTests
     public void Movie_WithCachedTmdb_IsVoteWeighted()
     {
         _tmdb.Set("movie:603", new TmdbRating(9.2, 400, DateTime.UtcNow));
-        Assert.InRange(_scorer.Score(T(TitleKind.Movie, tmdb: "603"))!.Value, 7.0, 8.0);
+        Assert.InRange(_scorer.Score(T(TitleKind.Movie, tmdb: "603"))!.Value, 6.8, 7.0);
     }
 
     [Fact]

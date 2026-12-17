@@ -14,7 +14,8 @@ public class TitleScoreTests
     [Fact]
     public void Tmdb_FewVotesPullTowardPrior()
     {
-        Assert.InRange(TitleScore.Compute(null, T(9.2, 400), null, false)!.Value, 7.0, 8.0);
+        Assert.InRange(TitleScore.Compute(null, T(9.2, 400), null, false)!.Value, 6.8, 7.0);
+        Assert.InRange(TitleScore.Compute(null, T(10, 1), null, false)!.Value, 6.0, 6.01);
         Assert.InRange(TitleScore.Compute(null, T(8.6, 500_000), null, false)!.Value, 8.59, 8.6);
     }
 

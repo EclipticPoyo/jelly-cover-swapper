@@ -90,7 +90,7 @@
 
         <div class="csCard" id="csRatings">
           <h3>Scoring</h3>
-          <div class="csMuted">Each title gets a score from 0 to 10. Anime use their AniList score. Movies and shows use their IMDb rating (needs a free OMDb key), then TMDB (needs a TMDB key; ratings with under 300 votes are ignored), then Jellyfin's own rating. Titles a user has favourited get +1. Scores are fetched by the "Refresh title scores" scheduled task (weekly and at server start) and kept for 30 days.</div>
+          <div class="csMuted">Each title gets a score from 0 to 10. Anime use their AniList score. Movies and shows use their IMDb rating (needs a free OMDb key), then TMDB (needs a TMDB key), then Jellyfin's own rating. IMDb and TMDB ratings with few votes are pulled down toward 6, so a niche title with a handful of perfect votes does not rank high. Titles a user has favourited get +1. Scores are fetched by the "Refresh title scores" scheduled task (weekly and at server start) and kept for 30 days.</div>
           <div class="csRow">
             <div class="inputContainer"><input is="emby-input" type="password" id="csTmdbKey" autocomplete="off" label="TMDB API key (optional)"></div>
             <div class="inputContainer"><input is="emby-input" type="password" id="csOmdbKey" autocomplete="off" label="OMDb API key (optional, for IMDb ratings)"></div>

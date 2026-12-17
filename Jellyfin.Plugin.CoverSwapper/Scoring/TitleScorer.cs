@@ -40,7 +40,7 @@ public class TitleScorer
         {
             basis = $"AniList #{aniListId}";
         }
-        else if (imdb is { } i && i.Votes >= TitleScore.ImdbMinVotes)
+        else if (imdb is { Votes: > 0 } i)
         {
             basis = $"IMDb {i.Rating:0.0} from {i.Votes} votes";
         }

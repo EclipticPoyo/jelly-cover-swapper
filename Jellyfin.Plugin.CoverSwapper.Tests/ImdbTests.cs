@@ -57,22 +57,30 @@ public class ImdbTests : TempDirTests
     [Fact]
     public void Score_ImdbIsUsedAsIs_AheadOfTmdb_ButBehindAniList()
     {
-        Assert.Equal(8.7, TitleScore.Compute(null, T(7.1, 9000), null, false, I(8.7, 90000))!.Value, 3);
+        Assert.InRange(TitleScore.Compute(null, T(7.1, 9000), null, false, I(8.7, 90000))!.Value, 8.69, 8.70);
         Assert.Equal(8.4, TitleScore.Compute(8.4, T(7.1, 9000), null, false, I(8.7, 90000))!.Value, 3);
     }
 
     [Fact]
-    public void Score_ImdbWithTooFewVotes_FallsBackToTmdb()
+    public void Score_ImdbWithFewVotes_IsPulledTowardTheAnchor_NotDropped()
     {
-        var s = TitleScore.Compute(null, T(7.0, 100000), null, false, I(9.5, 40))!.Value;
-        Assert.InRange(s, 6.99, 7.0);
+        Assert.InRange(TitleScore.Compute(null, null, null, false, I(10, 1))!.Value, 6.0, 6.1);
+        Assert.InRange(TitleScore.Compute(null, null, null, false, I(9.0, 100))!.Value, 7.4, 7.6);
     }
 
     [Fact]
-    public void Score_TmdbWithTooFewVotes_FallsBackToCommunityRating()
+    public void Score_ImdbWithNoVotes_FallsBackToTmdb()
     {
-        Assert.Equal(6.2, TitleScore.Compute(null, T(9.4, 120), 6.2f, false)!.Value, 3);
-        Assert.Null(TitleScore.Compute(null, T(9.4, 120), null, false));
+        var s = TitleScore.Compute(null, T(7.0, 100000), null, false, I(0, 0))!.Value;
+        Assert.InRange(s, 6.98, 7.0);
+    }
+
+    [Fact]
+    public void Score_TmdbWithFewVotes_IsPulledHard_NotDropped()
+    {
+        Assert.InRange(TitleScore.Compute(null, T(10, 20), 4f, false)!.Value, 6.0, 6.2);
+        Assert.InRange(TitleScore.Compute(null, T(9.0, 1000), null, false)!.Value, 7.4, 7.6);
+        Assert.InRange(TitleScore.Compute(null, T(8.0, 50000), null, false)!.Value, 7.95, 8.0);
     }
 
     [Fact]
@@ -94,7 +102,7 @@ public class ImdbTests : TempDirTests
         var map = new AniListIdMap(Dir, new FakeHttp().Client());
         var scorer = new TitleScorer(new RatingCache(Dir), new AniListCache(Dir), map, imdb);
         var d = scorer.Explain(Show("tt0163507", "1"));
-        Assert.Equal(8.7, d.Score!.Value, 3);
+        Assert.InRange(d.Score!.Value, 8.69, 8.70);
         Assert.StartsWith("IMDb 8.7 from 90000 votes", d.Source);
     }
 
