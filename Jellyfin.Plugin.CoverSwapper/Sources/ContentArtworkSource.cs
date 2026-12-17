@@ -1,5 +1,7 @@
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.CoverSwapper.Configuration;
+using Jellyfin.Plugin.CoverSwapper.Images;
+using Jellyfin.Plugin.CoverSwapper.Scoring;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
@@ -8,16 +10,24 @@ namespace Jellyfin.Plugin.CoverSwapper.Sources;
 
 public class ContentArtworkSource : ICoverSource
 {
-    private const int MaxCandidates = 200;
+    private static readonly ImageType[] AllTypes = { ImageType.Primary, ImageType.Backdrop, ImageType.Thumb, ImageType.Banner };
 
     private readonly ILibraryManager _libraryManager;
 
     private readonly Func<PluginConfiguration> _config;
 
-    public ContentArtworkSource(ILibraryManager libraryManager, Func<PluginConfiguration> config)
+    private readonly TitleScorer _scorer;
+
+    private readonly Func<BaseItem, bool> _isFavourite;
+
+    private readonly Random _rng = new();
+
+    public ContentArtworkSource(ILibraryManager libraryManager, Func<PluginConfiguration> config, TitleScorer scorer, Func<BaseItem, bool> isFavourite)
     {
         _libraryManager = libraryManager;
         _config = config;
+        _scorer = scorer;
+        _isFavourite = isFavourite;
     }
 
     public static IReadOnlyList<ImageType> TypesFor(LibrarySetting library)
@@ -30,26 +40,46 @@ public class ContentArtworkSource : ICoverSource
         return types;
     }
 
-    public static IReadOnlyList<string> Spread(IReadOnlyList<string> sorted, int max)
+    private static int? ParseId(BaseItem item, string provider)
+        => int.TryParse(item.GetProviderId(provider), out var n) ? n : null;
+
+    private TitleInfo ToInfo(BaseItem item)
     {
-        if (sorted.Count <= max)
+        var images = new Dictionary<ImageType, IReadOnlyList<string>>();
+        foreach (var type in AllTypes)
         {
-            return sorted;
+            images[type] = item.GetImages(type).Select(i => i.Path).Where(p => !string.IsNullOrEmpty(p) && File.Exists(p)).ToList();
         }
 
-        return Enumerable.Range(0, max).Select(i => sorted[(int)((long)i * sorted.Count / max)]).ToList();
+        var kind = item switch
+        {
+            MediaBrowser.Controller.Entities.Movies.Movie => TitleKind.Movie,
+            MediaBrowser.Controller.Entities.TV.Series => TitleKind.Series,
+            _ => TitleKind.Other,
+        };
+
+        return new TitleInfo(
+            item.Id,
+            item.Name ?? string.Empty,
+            kind,
+            ParseId(item, "AniList"),
+            ParseId(item, "AniDB"),
+            ParseId(item, "MyAnimeList"),
+            item.GetProviderId(MetadataProvider.Tmdb),
+            item.CommunityRating,
+            _isFavourite(item),
+            images);
     }
 
-    public static bool IsAllowed(LibrarySetting library, Guid itemId) => !library.ExcludedItemIds.Contains(itemId);
+    public IReadOnlyList<TitleInfo> LibraryTitles(Guid libraryId) => Items(libraryId).Select(ToInfo).ToList();
 
-    /// <summary>The titles shown in the page's skip list (id, name, rating), by name; see SkipListView. Uses the saved settings.</summary>
-    public IReadOnlyList<(Guid Id, string Name, float? Rating)> GetTitles(Guid libraryId)
+    /// <summary>Every title in the library with its score and whether it is in the best X% (saved settings), by name.</summary>
+    public IReadOnlyList<(Guid Id, string Name, double? Score, bool InBest)> GetTitles(Guid libraryId)
     {
-        var cfg = _config();
-        var library = cfg.Libraries.FirstOrDefault(l => l.LibraryId == libraryId) ?? new LibrarySetting { LibraryId = libraryId };
-        return Items(libraryId).Where(i => IsAllowed(library, i.Id))
-            .Select(i => (i.Id, i.Name ?? string.Empty, i.CommunityRating))
-            .OrderBy(t => t.Item2, StringComparer.CurrentCultureIgnoreCase)
+        var library = _config().Libraries.FirstOrDefault(l => l.LibraryId == libraryId) ?? new LibrarySetting { LibraryId = libraryId };
+        return CandidateBuilder.Overview(LibraryTitles(libraryId), library, _scorer.Score, ImageUsability.IsUsable)
+            .Select(r => (r.Title.Id, r.Title.Name, r.Score, r.InBest))
+            .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
 
@@ -73,29 +103,5 @@ public class ContentArtworkSource : ICoverSource
     }
 
     public IReadOnlyList<string> GetCandidates(LibrarySetting library)
-    {
-        var types = TypesFor(library);
-        if (types.Count == 0)
-        {
-            return Array.Empty<string>();
-        }
-
-        var paths = new List<string>();
-        var cfg = _config();
-        foreach (var item in Items(library.LibraryId).Where(i => IsAllowed(library, i.Id)))
-        {
-            foreach (var type in types)
-            {
-                foreach (var img in item.GetImages(type))
-                {
-                    if (!string.IsNullOrEmpty(img.Path) && File.Exists(img.Path))
-                    {
-                        paths.Add(img.Path);
-                    }
-                }
-            }
-        }
-
-        return Spread(paths.Distinct(StringComparer.Ordinal).OrderBy(p => p, StringComparer.Ordinal).ToList(), MaxCandidates);
-    }
+        => CandidateBuilder.Build(LibraryTitles(library.LibraryId), library, _scorer.Score, ImageUsability.IsUsable, _rng);
 }

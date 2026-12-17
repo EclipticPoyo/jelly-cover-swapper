@@ -1,6 +1,7 @@
 using Jellyfin.Plugin.CoverSwapper.Configuration;
 using Jellyfin.Plugin.CoverSwapper.Images;
 using Jellyfin.Plugin.CoverSwapper.Rendering;
+using Jellyfin.Plugin.CoverSwapper.Scoring;
 using Jellyfin.Plugin.CoverSwapper.Services;
 using Jellyfin.Plugin.CoverSwapper.Sources;
 using Jellyfin.Plugin.CoverSwapper.Tasks;
@@ -18,7 +19,22 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
 {
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
-        serviceCollection.AddSingleton(sp => new ContentArtworkSource(sp.GetRequiredService<ILibraryManager>(), () => Plugin.Instance!.Configuration));
+        serviceCollection.AddSingleton(_ => new RatingCache(Plugin.Instance!.DataFolderPath));
+        serviceCollection.AddSingleton(_ => new AniListCache(Plugin.Instance!.DataFolderPath));
+        serviceCollection.AddSingleton(sp => new AniListIdMap(Plugin.Instance!.DataFolderPath, sp.GetRequiredService<IHttpClientFactory>().CreateClient("CoverSwapper")));
+        serviceCollection.AddSingleton(sp => new TmdbClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("CoverSwapper")));
+        serviceCollection.AddSingleton(sp => new AniListClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("CoverSwapper")));
+        serviceCollection.AddSingleton<TitleScorer>();
+        serviceCollection.AddSingleton(sp =>
+        {
+            var users = sp.GetRequiredService<IUserManager>();
+            var data = sp.GetRequiredService<IUserDataManager>();
+            return new ContentArtworkSource(
+                sp.GetRequiredService<ILibraryManager>(),
+                () => Plugin.Instance!.Configuration,
+                sp.GetRequiredService<TitleScorer>(),
+                item => users.GetUsers().Any(u => data.GetUserData(u, item)?.IsFavorite == true));
+        });
         serviceCollection.AddSingleton(sp => new ImageStore(Plugin.Instance!.DataFolderPath, sp.GetRequiredService<ILogger<ImageStore>>()));
         serviceCollection.AddSingleton<UploadedSource>();
         serviceCollection.AddSingleton<ICoverApplier, CoverApplier>();

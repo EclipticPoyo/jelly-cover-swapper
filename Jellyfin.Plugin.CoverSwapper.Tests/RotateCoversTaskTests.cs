@@ -158,20 +158,6 @@ public class ReviewFixTests
         Assert.Null(withBackup.LastImagePath);
         Assert.True(without.Enabled);
     }
-
-    [Fact]
-    public void Spread_CoversWholeListEvenly_WhenOverCap()
-    {
-        var all = Enumerable.Range(0, 1000).Select(i => i.ToString("D4")).ToList();
-        var picked = ContentArtworkSource.Spread(all, 200);
-        Assert.Equal(200, picked.Count);
-        Assert.Equal("0000", picked[0]);
-        Assert.True(string.CompareOrdinal(picked[^1], "0900") > 0);
-    }
-
-    [Fact]
-    public void Spread_ReturnsAll_WhenUnderCap()
-        => Assert.Equal(3, ContentArtworkSource.Spread(new[] { "a", "b", "c" }, 200).Count);
 }
 
 public class ImageTypeSelectionTests
