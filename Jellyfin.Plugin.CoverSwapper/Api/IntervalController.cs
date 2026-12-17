@@ -31,6 +31,16 @@ public class IntervalController : ControllerBase
         {
             new TaskTriggerInfo { Type = TaskTriggerInfoType.IntervalTrigger, IntervalTicks = TimeSpan.FromMinutes(minutes).Ticks },
         };
+        // A saved change (new template, sources, uploads) should show up now, not at the next timer tick.
+        try
+        {
+            _tasks.Execute(worker, new TaskOptions());
+        }
+        catch (InvalidOperationException)
+        {
+            // already running
+        }
+
         return NoContent();
     }
 }
