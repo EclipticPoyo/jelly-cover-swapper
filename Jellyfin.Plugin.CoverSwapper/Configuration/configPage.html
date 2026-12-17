@@ -22,10 +22,10 @@
     #CoverSwapperPage .csPreviewBox img { display: block; width: 100%; border-radius: .4em; border: 1px solid rgba(128,128,128,.3); }
     #CoverSwapperPage .csPreviewEmpty { border: 1px dashed rgba(128,128,128,.4); border-radius: .4em; padding: 2.2em 1em; text-align: center; opacity: .6; }
     #CoverSwapperPage .csError { color: #e5534b; margin: .6em 0 0; min-height: 1.2em; }
-    #CoverSwapperPage .csBtns { display: flex; gap: .6em; flex-wrap: wrap; align-items: center; margin-top: .8em; }
-    #CoverSwapperPage .csBtns .emby-button { margin: 0; }
+    #CoverSwapperPage .csBtns { display: flex; gap: .6em; flex-wrap: wrap; align-items: stretch; margin-top: .8em; }
+    #CoverSwapperPage .csBtns .emby-button, #CoverSwapperPage .csSave .emby-button { margin: 0; box-sizing: border-box; min-height: 3.2em; display: inline-flex; align-items: center; justify-content: center; }
     #CoverSwapperPage .csFile { display: none; }
-    #CoverSwapperPage .csSave { padding: .9em 0; margin-top: 1em; display: flex; gap: .8em; flex-wrap: wrap; }
+    #CoverSwapperPage .csSave { padding: .9em 0; margin-top: 1em; display: flex; gap: .8em; flex-wrap: wrap; align-items: stretch; }
     #CoverSwapperPage .csOff { opacity: .75; }
     #CoverSwapperPage .csHint { opacity: .65; font-size: .85em; margin-left: .3em; }
     #CoverSwapperPage .csEmpty { opacity: .7; padding: 1em 0; }
@@ -43,7 +43,7 @@
             <div class="csTplActions">
               <input type="file" id="csTemplateFile" class="csFile" accept=".coverswap,.zip">
               <div class="csBtns">
-                <button is="emby-button" type="button" id="csTemplateChoose" class="raised button-submit"><span>Upload template</span></button>
+                <button is="emby-button" type="button" id="csTemplateChoose" class="raised"><span>Upload template</span></button>
                 <button is="emby-button" type="button" id="csTemplateRemove" class="raised" style="display:none"><span>Remove template</span></button>
               </div>
               <div class="csMuted" id="csTemplateState" style="margin-top:.8em">No template uploaded.</div>
