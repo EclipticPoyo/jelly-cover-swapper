@@ -8,6 +8,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.3.9.0",
+                "changelog": "Per-library minimum score; clearer settings page; titles table shows why each title is or is not used",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/EclipticPoyo/jelly-cover-swapper/releases/download/v0.3.9.0/cover-swapper_0.3.9.0.zip",
+                "checksum": "38CC2C430419A6F0722BCAE434146AB5",
+                "timestamp": "2026-12-17T05:05:55Z"
+            },
+            {
                 "version": "0.3.8.0",
                 "changelog": "Scores are fetched by a weekly Refresh title scores task (rotation only reads the cache); skip list shows where each score comes from; TMDB ids from Shoko are read",
                 "targetAbi": "12.0.0.0",
