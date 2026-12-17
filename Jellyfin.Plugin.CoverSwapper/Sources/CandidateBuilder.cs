@@ -8,18 +8,18 @@ namespace Jellyfin.Plugin.CoverSwapper.Sources;
 public enum TitleStatus
 {
     Used,
-    Skipped,
+    Blacklisted,
     NoArt,
     Unscored,
     BelowMinimum,
     OutsideTop,
-    Always,
+    Whitelisted,
 }
 
 /// <summary>Chooses which titles may supply covers and hands back one image path per title.</summary>
 public static class CandidateBuilder
 {
-    // Titles with usable art, then those at or above the minimum score, then the best X% of those; always-use titles skip both cutoffs.
+    // Titles with usable art, then those at or above the minimum score, then the best X% of those; whitelisted titles skip both cutoffs.
     private static (List<(TitleInfo Title, List<string> Paths)> WithArt, List<(TitleInfo Title, List<string> Paths)> Eligible, IReadOnlyList<(TitleInfo Title, List<string> Paths)> Kept) Rank(
         IReadOnlyList<TitleInfo> titles, LibrarySetting library, Func<TitleInfo, double?> score, Func<string, ImageType, bool> usable)
     {
@@ -38,14 +38,14 @@ public static class CandidateBuilder
             }
         }
 
-        var excluded = library.ExcludedItemIds.ToHashSet();
-        var always = library.IncludedItemIds.ToHashSet();
-        var ranked = withArt.Where(x => !always.Contains(x.Title.Id)).ToList();
+        var blacklisted = library.BlacklistedItemIds.ToHashSet();
+        var whitelisted = library.WhitelistedItemIds.ToHashSet();
+        var ranked = withArt.Where(x => !whitelisted.Contains(x.Title.Id)).ToList();
         var eligible = library.MinScore is { } min
             ? ranked.Where(x => score(x.Title) is { } sc && sc >= min).ToList()
             : ranked;
-        var kept = BestOf.Select(eligible, library.BestPercent, x => x.Title.Id, x => score(x.Title), excluded)
-            .Concat(withArt.Where(x => always.Contains(x.Title.Id) && !excluded.Contains(x.Title.Id)))
+        var kept = BestOf.Select(eligible, library.BestPercent, x => x.Title.Id, x => score(x.Title), blacklisted)
+            .Concat(withArt.Where(x => whitelisted.Contains(x.Title.Id) && !blacklisted.Contains(x.Title.Id)))
             .ToList();
         return (withArt, eligible, kept);
     }
@@ -72,18 +72,18 @@ public static class CandidateBuilder
     public static IReadOnlyList<(TitleInfo Title, double? Score, TitleStatus Status)> Overview(IReadOnlyList<TitleInfo> titles, LibrarySetting library, Func<TitleInfo, double?> score, Func<string, ImageType, bool> usable)
     {
         var (withArt, eligible, kept) = Rank(titles, library, score, usable);
-        var skipped = library.ExcludedItemIds.ToHashSet();
+        var blacklisted = library.BlacklistedItemIds.ToHashSet();
         var hasArt = withArt.Select(x => x.Title.Id).ToHashSet();
         var isEligible = eligible.Select(x => x.Title.Id).ToHashSet();
         var used = kept.Select(x => x.Title.Id).ToHashSet();
-        var always = library.IncludedItemIds.ToHashSet();
+        var whitelisted = library.WhitelistedItemIds.ToHashSet();
         var ranking = library.BestPercent > 0 || library.MinScore is not null;
         return titles.Select(t =>
         {
             var sc = score(t);
-            var status = skipped.Contains(t.Id) ? TitleStatus.Skipped
+            var status = blacklisted.Contains(t.Id) ? TitleStatus.Blacklisted
                 : !hasArt.Contains(t.Id) ? TitleStatus.NoArt
-                : used.Contains(t.Id) ? (always.Contains(t.Id) ? TitleStatus.Always : TitleStatus.Used)
+                : used.Contains(t.Id) ? (whitelisted.Contains(t.Id) ? TitleStatus.Whitelisted : TitleStatus.Used)
                 : sc is null && ranking ? TitleStatus.Unscored
                 : !isEligible.Contains(t.Id) ? TitleStatus.BelowMinimum
                 : TitleStatus.OutsideTop;

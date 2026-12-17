@@ -26,7 +26,7 @@ public class BestOfTests
         => Assert.Single(Run(Make(Enumerable.Range(1, count).Select(i => (double?)i).ToArray()), 25));
 
     [Fact]
-    public void Excluded_AreRemovedBeforeRanking()
+    public void Blacklisted_AreRemovedBeforeRanking()
     {
         var items = Make(9, 8, 7, 6, 5);
         var kept = Run(items, 25, items[0]);

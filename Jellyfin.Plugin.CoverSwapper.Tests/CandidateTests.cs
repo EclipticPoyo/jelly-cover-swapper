@@ -45,18 +45,18 @@ public class CandidateTests
     }
 
     [Fact]
-    public void PercentOff_ReturnsEveryNonSkippedTitle_UnscoredIncluded()
+    public void PercentOff_ReturnsEveryNonBlacklistedTitle_UnscoredIncluded()
     {
         var titles = new[] { Title(1), Title(2), Title(3) };
-        var lib = new LibrarySetting { BestPercent = 0, ExcludedItemIds = { Id(2) } };
+        var lib = new LibrarySetting { BestPercent = 0, BlacklistedItemIds = { Id(2) } };
         Assert.Equal(new[] { "t1-0.jpg", "t3-0.jpg" }, Build(titles, lib, _ => null));
     }
 
     [Fact]
-    public void SkippedTopTitle_TakesNoSlot()
+    public void BlacklistedTopTitle_TakesNoSlot()
     {
         var titles = Enumerable.Range(1, 5).Select(n => Title(n)).ToList();
-        var lib = new LibrarySetting { BestPercent = 25, ExcludedItemIds = { Id(5) } };
+        var lib = new LibrarySetting { BestPercent = 25, BlacklistedItemIds = { Id(5) } };
         Assert.Equal(new[] { "t4-0.jpg" }, Build(titles, lib, Scores((1, 1), (2, 2), (3, 3), (4, 4), (5, 5))));
     }
 
@@ -128,10 +128,10 @@ public class CandidateTests
     {
         var bad = Title(2) with { Images = new Dictionary<ImageType, IReadOnlyList<string>> { [ImageType.Backdrop] = new[] { "small.jpg" } } };
         var titles = new[] { Title(1), bad, Title(3), Title(4), Title(5), Title(6), Title(7) };
-        var lib = new LibrarySetting { BestPercent = 34, MinScore = 5, ExcludedItemIds = { Id(1) } };
+        var lib = new LibrarySetting { BestPercent = 34, MinScore = 5, BlacklistedItemIds = { Id(1) } };
         var rows = CandidateBuilder.Overview(titles, lib, Scores((1, 9.9), (2, 9), (4, 4), (5, 6), (6, 9), (7, 8)), Usable);
         TitleStatus Of(int n) => rows.First(r => r.Title.Id == Id(n)).Status;
-        Assert.Equal(TitleStatus.Skipped, Of(1));
+        Assert.Equal(TitleStatus.Blacklisted, Of(1));
         Assert.Equal(TitleStatus.NoArt, Of(2));
         Assert.Equal(TitleStatus.Unscored, Of(3));
         Assert.Equal(TitleStatus.BelowMinimum, Of(4));

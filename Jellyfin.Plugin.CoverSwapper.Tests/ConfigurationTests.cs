@@ -17,6 +17,23 @@ public class ConfigurationTests
     }
 
     [Fact]
+    public void SavedSkipList_FromBeforeTheRename_BecomesTheBlacklist_AndIsNotWrittenBackUnderTheOldName()
+    {
+        var id = Guid.NewGuid();
+        var xml = "<?xml version=\"1.0\"?><PluginConfiguration><Libraries><LibrarySetting><LibraryId>" + Guid.NewGuid() + "</LibraryId><ExcludedItemIds><guid>" + id + "</guid></ExcludedItemIds></LibrarySetting></Libraries></PluginConfiguration>";
+        var serializer = new XmlSerializer(typeof(PluginConfiguration));
+        var cfg = (PluginConfiguration)serializer.Deserialize(new StringReader(xml))!;
+        Assert.Equal(new[] { id }, cfg.Libraries[0].BlacklistedItemIds);
+
+        var written = new StringWriter();
+        serializer.Serialize(written, cfg);
+        Assert.Contains("<BlacklistedItemIds>", written.ToString());
+        Assert.DoesNotContain(id.ToString(), written.ToString().Split("<BlacklistedItemIds>")[0]);
+        var again = (PluginConfiguration)serializer.Deserialize(new StringReader(written.ToString()))!;
+        Assert.Equal(new[] { id }, again.Libraries[0].BlacklistedItemIds);
+    }
+
+    [Fact]
     public void NewLibrary_BestPercentDefaultsTo25()
         => Assert.Equal(25, new LibrarySetting().BestPercent);
 }
@@ -27,14 +44,14 @@ public class PreviewSettingTests
     public void WithPreview_CopiesAndLeavesTheOriginalAlone()
     {
         var id = Guid.NewGuid();
-        var original = new LibrarySetting { LibraryId = id, BestPercent = 25, MinScore = 7, ExcludedItemIds = { id }, UseThumbs = true };
+        var original = new LibrarySetting { LibraryId = id, BestPercent = 25, MinScore = 7, BlacklistedItemIds = { id }, UseThumbs = true };
         var copy = original.WithPreview(60, 8.5);
         Assert.Equal(60, copy.BestPercent);
         Assert.Equal(8.5, copy.MinScore);
         Assert.Equal(25, original.BestPercent);
         Assert.Equal(7, original.MinScore);
         Assert.Equal(id, copy.LibraryId);
-        Assert.Equal(new[] { id }, copy.ExcludedItemIds);
+        Assert.Equal(new[] { id }, copy.BlacklistedItemIds);
         Assert.True(copy.UseThumbs);
     }
 

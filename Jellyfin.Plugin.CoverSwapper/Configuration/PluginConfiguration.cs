@@ -36,11 +36,31 @@ public class LibrarySetting
     public bool UseBanners { get; set; }
 
     // Artwork mode never uses the titles listed here.
+    public List<Guid> BlacklistedItemIds { get; set; } = new();
 
-    public List<Guid> ExcludedItemIds { get; set; } = new();
+    // Settings saved before the rename kept this list as ExcludedItemIds; it is read into the blacklist and never written back.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public System.Collections.ObjectModel.Collection<Guid> ExcludedItemIds => new ToBlacklist(BlacklistedItemIds);
+
+    private sealed class ToBlacklist : System.Collections.ObjectModel.Collection<Guid>
+    {
+        private readonly List<Guid> _target;
+
+        public ToBlacklist(List<Guid> target) => _target = target;
+
+        protected override void InsertItem(int index, Guid item)
+        {
+            if (!_target.Contains(item))
+            {
+                _target.Add(item);
+            }
+        }
+    }
+
+    public bool ShouldSerializeExcludedItemIds() => false;
 
     // Artwork mode always uses the titles listed here (when they have usable art), whatever their score or the top-percent cutoff.
-    public List<Guid> IncludedItemIds { get; set; } = new();
+    public List<Guid> WhitelistedItemIds { get; set; } = new();
 
     // Artwork mode draws only from the best this-percent of titles by score (0 = every title).
     public int BestPercent { get; set; } = 25;
@@ -52,8 +72,8 @@ public class LibrarySetting
     public LibrarySetting WithPreview(int? bestPercent, double? minScore)
     {
         var copy = (LibrarySetting)MemberwiseClone();
-        copy.ExcludedItemIds = new List<Guid>(ExcludedItemIds);
-        copy.IncludedItemIds = new List<Guid>(IncludedItemIds);
+        copy.BlacklistedItemIds = new List<Guid>(BlacklistedItemIds);
+        copy.WhitelistedItemIds = new List<Guid>(WhitelistedItemIds);
         copy.BestPercent = bestPercent is { } v ? Math.Clamp(v, 0, 100) : BestPercent;
         copy.MinScore = minScore is { } m ? Math.Clamp(m, 0, 10) : MinScore;
         return copy;
