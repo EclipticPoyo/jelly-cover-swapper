@@ -1,0 +1,33 @@
+using MediaBrowser.Model.Plugins;
+
+namespace Jellyfin.Plugin.CoverSwapper.Configuration;
+
+public enum SourceKind
+{
+    ContentArtwork = 0,
+    Folder = 1,
+}
+
+public class LibrarySetting
+{
+    public Guid LibraryId { get; set; }
+
+    public bool Enabled { get; set; }
+
+    public SourceKind Source { get; set; } = SourceKind.ContentArtwork;
+
+    public string? FolderPath { get; set; }
+
+    public bool Random { get; set; }
+
+    public int NextIndex { get; set; }
+
+    public string? BackupImagePath { get; set; }
+}
+
+public class PluginConfiguration : BasePluginConfiguration
+{
+    public int IntervalMinutes { get; set; } = 30;
+
+    public List<LibrarySetting> Libraries { get; set; } = new();
+}
