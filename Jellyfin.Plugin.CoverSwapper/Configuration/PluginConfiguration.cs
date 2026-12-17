@@ -51,5 +51,8 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool ApplyTemplateToAll { get; set; } = true;
 
 
+    // Optional TMDB API key (v3 key or v4 read token) for scoring movies and shows.
+    public string? TmdbApiKey { get; set; }
+
     public List<LibrarySetting> Libraries { get; set; } = new();
 }
