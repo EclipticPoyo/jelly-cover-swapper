@@ -73,11 +73,11 @@ public class ContentArtworkSource : ICoverSource
 
     public IReadOnlyList<TitleInfo> LibraryTitles(Guid libraryId) => Items(libraryId).Select(ToInfo).ToList();
 
-    /// <summary>Every title in the library with its score and whether it is in the best X% (saved settings), by name.</summary>
-    public IReadOnlyList<(Guid Id, string Name, double? Score, bool InBest)> GetTitles(Guid libraryId)
+    /// <summary>Every title in the library with its score and whether it is in the best X%, by name. Saved settings, except bestPercent (when given) which previews unsaved input.</summary>
+    public IReadOnlyList<(Guid Id, string Name, double? Score, bool InBest)> GetTitles(Guid libraryId, int? bestPercent = null)
     {
         var library = _config().Libraries.FirstOrDefault(l => l.LibraryId == libraryId) ?? new LibrarySetting { LibraryId = libraryId };
-        return CandidateBuilder.Overview(LibraryTitles(libraryId), library, _scorer.Score, ImageUsability.IsUsable)
+        return CandidateBuilder.Overview(LibraryTitles(libraryId), library.WithBestPercent(bestPercent), _scorer.Score, ImageUsability.IsUsable)
             .Select(r => (r.Title.Id, r.Title.Name, r.Score, r.InBest))
             .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();

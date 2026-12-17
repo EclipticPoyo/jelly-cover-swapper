@@ -217,8 +217,8 @@
         var q = d.querySelector('.csPickFilter').value.toLowerCase();
         var n = rows.length, inBest = rows.filter(function (x) { return x.t.inBest; }).length;
         d.querySelector('.csPickSummary').textContent = !n ? '' :
-          (d._savedBest > 0 ? inBest + ' of ' + n + ' titles are in the best ' + d._savedBest + '%.' : 'Best titles is off, so all ' + n + ' titles can be used.') +
-          ' Reflects saved settings; the list refreshes when you save.';
+          (d._shownBest > 0 ? inBest + ' of ' + n + ' titles are in the best ' + d._shownBest + '%.' : 'Best titles is off, so all ' + n + ' titles can be used.') +
+          ' Updates as you change Best titles; image types and skips apply after saving.';
         rows.slice().sort(function (a, b) {
           if (byScore) {
             var d2 = (b.t.score == null ? -1 : b.t.score) - (a.t.score == null ? -1 : a.t.score);
@@ -232,17 +232,33 @@
         });
       }
 
+      function currentBest(d) {
+        var v = parseInt(d.querySelector('.csBest').value, 10);
+        return isNaN(v) ? 25 : Math.max(0, Math.min(100, v));
+      }
+
+      // Loads the list for the Best titles value as typed (not yet saved); a newer request supersedes an older one.
       function loadTitles(d) {
-        d.querySelector('.csPickList').innerHTML = '<div class="csMuted">Loading titles...</div>';
-        return fetch(ApiClient.getUrl('CoverSwapper/Titles/' + d.dataset.id), { headers: authHeaders() })
+        var best = currentBest(d), seq = (d._seq = (d._seq || 0) + 1);
+        if (!d._titles) { d.querySelector('.csPickList').innerHTML = '<div class="csMuted">Loading titles...</div>'; }
+        return fetch(ApiClient.getUrl('CoverSwapper/Titles/' + d.dataset.id, { best: best }), { headers: authHeaders() })
           .then(function (r) { return r.ok ? r.json() : []; })
-          .then(function (titles) { d._titles = titles; buildRows(d, titles); applyView(d); });
+          .then(function (titles) {
+            if (seq !== d._seq) { return; }
+            d._titles = titles; d._shownBest = best;
+            buildRows(d, titles); applyView(d);
+          });
       }
 
       function wirePicker(d) {
         var panel = d.querySelector('.csPicker');
         d._titles = null;
         updPickCount(d);
+        var timer = null;
+        d.querySelector('.csBest').addEventListener('input', function () {
+          clearTimeout(timer);
+          timer = setTimeout(function () { if (d._titles) { loadTitles(d); } }, 300);
+        });
         d.querySelector('.csPickBtn').addEventListener('click', function () {
           var show = panel.style.display === 'none';
           panel.style.display = show ? '' : 'none';
@@ -255,11 +271,9 @@
         });
       }
 
-      // After a save the scores and best-X% marks may have changed, so reload any list that has been opened.
+      // After a save the scores, skips and image types may have changed, so reload any list that has been opened.
       function reloadOpenLists() {
         Array.prototype.forEach.call(box.querySelectorAll('.csLib'), function (d) {
-          var v = parseInt(d.querySelector('.csBest').value, 10);
-          d._savedBest = isNaN(v) ? 25 : Math.max(0, Math.min(100, v));
           if (d._titles) { loadTitles(d); }
         });
       }
@@ -313,8 +327,7 @@
             '</div>';
           box.appendChild(d);
           d._excluded = (s.ExcludedItemIds || []).map(norm);
-          d._savedBest = s.BestPercent == null ? 25 : s.BestPercent;
-          d.querySelector('.csBest').value = d._savedBest;
+          d.querySelector('.csBest').value = s.BestPercent == null ? 25 : s.BestPercent;
           wireImages(d);
           wirePicker(d);
           d.querySelector('.csSource').addEventListener('change', function () { syncCard(d); });
@@ -383,7 +396,7 @@
               UsePosters: d.querySelector('.csPosters').checked,
               UseThumbs: d.querySelector('.csUseThumbs').checked,
               UseBanners: d.querySelector('.csBanners').checked,
-              BestPercent: (function () { var v = parseInt(d.querySelector('.csBest').value, 10); return isNaN(v) ? 25 : Math.max(0, Math.min(100, v)); })(),
+              BestPercent: currentBest(d),
               ExcludedItemIds: d._excluded,
               NextIndex: o.NextIndex || 0,
               BackupImagePath: o.BackupImagePath || null,
