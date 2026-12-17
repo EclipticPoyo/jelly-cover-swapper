@@ -1,8 +1,11 @@
 using Jellyfin.Plugin.CoverSwapper.Configuration;
+using Jellyfin.Plugin.CoverSwapper.Rendering;
 using Jellyfin.Plugin.CoverSwapper.Services;
 using Jellyfin.Plugin.CoverSwapper.Sources;
 using Jellyfin.Plugin.CoverSwapper.Tasks;
+using Jellyfin.Plugin.CoverSwapper.Templates;
 using MediaBrowser.Controller;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +20,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ContentArtworkSource>();
         serviceCollection.AddSingleton<FolderSource>();
         serviceCollection.AddSingleton<ICoverApplier, CoverApplier>();
+        serviceCollection.AddSingleton<ICoverCompositor, CoverCompositor>();
+        serviceCollection.AddSingleton(_ => new TemplateStore(Plugin.Instance!.DataFolderPath));
         serviceCollection.AddSingleton(sp =>
             new CoverRotator(
                 sp.GetRequiredService<ICoverApplier>(),
@@ -24,7 +29,11 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
                     ? sp.GetRequiredService<FolderSource>()
                     : sp.GetRequiredService<ContentArtworkSource>(),
                 sp.GetRequiredService<ILogger<CoverRotator>>(),
-                new Random()));
+                new Random(),
+                sp.GetRequiredService<ICoverCompositor>(),
+                () => sp.GetRequiredService<TemplateStore>().Load(),
+                id => sp.GetRequiredService<ILibraryManager>().GetItemById(id)?.Name,
+                Path.Combine(Plugin.Instance!.DataFolderPath, "composites")));
         serviceCollection.AddSingleton<IScheduledTask, RotateCoversTask>();
     }
 }

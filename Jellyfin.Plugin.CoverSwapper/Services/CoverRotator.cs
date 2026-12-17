@@ -1,6 +1,8 @@
 using Jellyfin.Plugin.CoverSwapper.Configuration;
+using Jellyfin.Plugin.CoverSwapper.Rendering;
 using Jellyfin.Plugin.CoverSwapper.Selection;
 using Jellyfin.Plugin.CoverSwapper.Sources;
+using Jellyfin.Plugin.CoverSwapper.Templates;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.CoverSwapper.Services;
@@ -11,9 +13,25 @@ public class CoverRotator
     private readonly Func<SourceKind, ICoverSource> _sources;
     private readonly ILogger<CoverRotator> _logger;
     private readonly Random _rng;
+    private readonly ICoverCompositor? _compositor;
+    private readonly Func<TemplateFile?>? _template;
+    private readonly Func<Guid, string?>? _libraryName;
+    private readonly string? _compositeDir;
 
-    public CoverRotator(ICoverApplier applier, Func<SourceKind, ICoverSource> sources, ILogger<CoverRotator> logger, Random rng)
+    public CoverRotator(
+        ICoverApplier applier,
+        Func<SourceKind, ICoverSource> sources,
+        ILogger<CoverRotator> logger,
+        Random rng,
+        ICoverCompositor? compositor = null,
+        Func<TemplateFile?>? template = null,
+        Func<Guid, string?>? libraryName = null,
+        string? compositeDir = null)
     {
+        _compositor = compositor;
+        _template = template;
+        _libraryName = libraryName;
+        _compositeDir = compositeDir;
         _applier = applier;
         _sources = sources;
         _logger = logger;
@@ -34,6 +52,35 @@ public class CoverRotator
         }
 
         return restored;
+    }
+
+    // The path to apply: a composite with the template when the library asks for one and everything is in place, else the plain image.
+    private string ComposeIfWanted(LibrarySetting lib, string path)
+    {
+        if (!lib.UseTemplate || lib.Source != SourceKind.ContentArtwork || _compositor is null || _compositeDir is null)
+        {
+            return path;
+        }
+
+        var template = _template?.Invoke();
+        var name = _libraryName?.Invoke(lib.LibraryId);
+        if (template is null || string.IsNullOrWhiteSpace(name))
+        {
+            _logger.LogWarning("Library {Library} has Apply template ticked but no template or library name is available; using plain artwork", lib.LibraryId);
+            return path;
+        }
+
+        try
+        {
+            var outPath = Path.Combine(_compositeDir, lib.LibraryId + ".png");
+            _compositor.Compose(path, template, name, outPath);
+            return outPath;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Composing the cover for library {Library} failed; using plain artwork", lib.LibraryId);
+            return path;
+        }
     }
 
     public async Task RotateAsync(PluginConfiguration cfg, CancellationToken ct)
@@ -66,7 +113,7 @@ public class CoverRotator
                     continue;
                 }
 
-                if (path is null || !await _applier.ApplyAsync(lib.LibraryId, path, ct).ConfigureAwait(false))
+                if (path is null || !await _applier.ApplyAsync(lib.LibraryId, ComposeIfWanted(lib, path), ct).ConfigureAwait(false))
                 {
                     continue;
                 }

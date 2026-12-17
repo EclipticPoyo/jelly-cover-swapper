@@ -34,6 +34,9 @@ public class LibrarySetting
     public bool UseThumbs { get; set; }
 
     public bool UseBanners { get; set; }
+
+    // Draw the library name on the cover using the uploaded template (artwork mode only).
+    public bool UseTemplate { get; set; }
 }
 
 public class PluginConfiguration : BasePluginConfiguration
