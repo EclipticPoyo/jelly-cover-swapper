@@ -38,6 +38,7 @@
     #CoverSwapperPage .csPickBar > * { flex: 1 1 12em; min-width: 0; margin: 0; }
     #CoverSwapperPage .csPickList { max-height: 26em; overflow-y: auto; border: 1px solid rgba(128,128,128,.25); border-radius: .4em; padding: .3em; margin-top: .6em; }
     #CoverSwapperPage .csPickRow { display: flex; align-items: center; gap: .8em; padding: .3em .4em; cursor: pointer; border-radius: .3em; }
+    #CoverSwapperPage .csMode { flex: none; width: 8.5em; margin: 0; }
     #CoverSwapperPage .csPickRow:hover { background: rgba(128,128,128,.12); }
     #CoverSwapperPage .csPickRow img { width: 7em; height: 3.9375em; flex: none; object-fit: cover; border-radius: .2em; background: rgba(128,128,128,.25); }
     #CoverSwapperPage .csPickMain { flex: 1 1 auto; min-width: 0; }
@@ -187,11 +188,16 @@
         loadThumbs(d);
       }
 
-      function updPickCount(d) { d.querySelector('.csPickCount').textContent = d._excluded.length ? d._excluded.length + ' set to never use' : ''; }
+      function updPickCount(d) {
+        var parts = [];
+        if (d._included.length) { parts.push(d._included.length + ' always used'); }
+        if (d._excluded.length) { parts.push(d._excluded.length + ' never used'); }
+        d.querySelector('.csPickCount').textContent = parts.join(', ');
+      }
 
       function fmtScore(v) { return v == null ? 'n/a' : v.toFixed(1); }
 
-      var STATUS_TEXT = { Used: 'Used', Skipped: 'Never use (your choice)', NoArt: 'No usable artwork', Unscored: 'No score yet', BelowMinimum: 'Below minimum score' };
+      var STATUS_TEXT = { Used: 'Used', Skipped: 'Never use (your choice)', Always: 'Always use (your choice)', NoArt: 'No usable artwork', Unscored: 'No score yet', BelowMinimum: 'Below minimum score' };
 
       function currentBest(d) {
         var v = parseInt(d.querySelector('.csBest').value, 10);
@@ -203,14 +209,20 @@
         return isNaN(v) ? null : Math.max(0, Math.min(10, v));
       }
 
-      function isTicked(d, t) { return d._excluded.indexOf(norm(t.id)) >= 0; }
+      // A title's chosen mode, including changes not yet saved: 'never', 'always' or 'auto'.
+      function modeOf(d, t) {
+        var id = norm(t.id);
+        return d._excluded.indexOf(id) >= 0 ? 'never' : d._included.indexOf(id) >= 0 ? 'always' : 'auto';
+      }
+      function savedMode(t) { return t.status === 'Skipped' ? 'never' : t.status === 'Always' ? 'always' : 'auto'; }
+      function isUsed(d, t) { var m = modeOf(d, t); return m === 'always' || (m === 'auto' && (t.status === 'Used' || t.status === 'Always')); }
 
       // The label and look of a row's status pill, from the server's reason and any unsaved tick.
       function pillFor(d, t) {
-        var ticked = isTicked(d, t), wasSkipped = t.status === 'Skipped';
-        if (ticked !== wasSkipped) { return { text: ticked ? 'Never use (save to apply)' : 'Back in (save to apply)', cls: 'csPillPending' }; }
+        var mode = modeOf(d, t);
+        if (mode !== savedMode(t)) { return { text: mode === 'never' ? 'Never use (save to apply)' : mode === 'always' ? 'Always use (save to apply)' : 'Back to automatic (save to apply)', cls: 'csPillPending' }; }
         var text = t.status === 'OutsideTop' ? 'Outside the top ' + d._shown.best + '%' : (STATUS_TEXT[t.status] || t.status);
-        return { text: text, cls: t.status === 'Used' ? 'csPillOn' : '' };
+        return { text: text, cls: t.status === 'Used' || t.status === 'Always' ? 'csPillOn' : '' };
       }
 
       function refreshRow(d, item) {
@@ -221,7 +233,7 @@
       }
 
       // Dim titles that are out for a scoring reason (not ones the user chose to skip).
-      function t_isOut(d, t) { return !isTicked(d, t) && t.status !== 'Used' && t.status !== 'Skipped'; }
+      function t_isOut(d, t) { return modeOf(d, t) === 'auto' && t.status !== 'Used' && t.status !== 'Always' && t.status !== 'Skipped'; }
 
       // Builds the rows once per load; sorting and filtering only reorder and hide them.
       function buildRows(d, titles) {
@@ -230,7 +242,8 @@
         d._rows = titles.map(function (t) {
           var row = document.createElement('label');
           row.className = 'csPickRow';
-          row.innerHTML = '<input type="checkbox" class="csNever" title="Never use this title"' + (isTicked(d, t) ? ' checked' : '') + '>' +
+          row.innerHTML = '<select class="csMode" title="Automatic follows the score settings; Always use ignores them; Never use skips the title">' +
+              '<option value="auto">Automatic</option><option value="always">Always use</option><option value="never">Never use</option></select>' +
             '<img loading="lazy" alt="" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Backdrop', { maxWidth: 240 }) + '">' +
             '<div class="csPickMain"><div class="csPickName">' + esc(t.name) + '</div><div class="csMuted csPickSrc" title="' + esc(t.source || '') + '">' + esc(t.source || '') + '</div></div>' +
             '<div class="csPickScore">' + fmtScore(t.score) + '</div><span class="csPill"></span>';
@@ -241,10 +254,15 @@
             if (next) { img.src = ApiClient.getUrl('Items/' + t.id + '/Images/' + next, { maxWidth: 240 }); }
           });
           var item = { t: t, row: row };
-          row.querySelector('input').addEventListener('change', function (e) {
-            var id = norm(t.id), i = d._excluded.indexOf(id);
-            if (e.target.checked && i < 0) { d._excluded.push(id); }
-            if (!e.target.checked && i >= 0) { d._excluded.splice(i, 1); }
+          var sel = row.querySelector('.csMode');
+          sel.value = modeOf(d, t);
+          sel.addEventListener('click', function (e) { e.stopPropagation(); });
+          sel.addEventListener('change', function (e) {
+            var id = norm(t.id), v = e.target.value;
+            d._excluded = d._excluded.filter(function (x) { return x !== id; });
+            d._included = d._included.filter(function (x) { return x !== id; });
+            if (v === 'never') { d._excluded.push(id); }
+            if (v === 'always') { d._included.push(id); }
             updPickCount(d);
             refreshRow(d, item);
           });
@@ -256,7 +274,7 @@
 
       function updateQualify(d) {
         var rows = d._rows || [], n = rows.length;
-        var used = rows.filter(function (x) { return x.t.status === 'Used'; }).length;
+        var used = rows.filter(function (x) { return isUsed(d, x.t); }).length;
         d.querySelector('.csQualify').innerHTML = !d._titles ? 'Change a setting, or click Review titles, to see how many titles qualify.' :
           !n ? 'No titles found in this library.' :
           '<b>' + used + ' of ' + n + ' titles</b> qualify as cover sources.' + (used === 0 ? ' Nothing qualifies, so this library\'s cover will not change until you loosen these settings.' : '');
@@ -274,10 +292,11 @@
           }
           return a.t.name.localeCompare(b.t.name);
         }).forEach(function (x) {
-          var ticked = isTicked(d, x.t), ok = true;
-          if (show === 'used') { ok = x.t.status === 'Used' && !ticked; }
-          if (show === 'out') { ok = x.t.status !== 'Used' && !ticked; }
-          if (show === 'never') { ok = ticked; }
+          var mode = modeOf(d, x.t), ok = true;
+          if (show === 'used') { ok = isUsed(d, x.t); }
+          if (show === 'out') { ok = mode !== 'never' && !isUsed(d, x.t); }
+          if (show === 'never') { ok = mode === 'never'; }
+          if (show === 'always') { ok = mode === 'always'; }
           x.row.style.display = ok && x.t.name.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
           list.appendChild(x.row);
         });
@@ -371,9 +390,9 @@
               '<div class="csQualify"></div>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Review titles</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
               '<div class="csPicker" style="display:none">' +
-                '<div class="csMuted">Each row shows why a title is or is not used. Tick a title to never use it (applies when you save).</div>' +
+                '<div class="csMuted">Each row shows why a title is or is not used. Set a title to Always use to keep it whatever its score, or Never use to skip it; Automatic clears your choice and follows the score settings (applies when you save).</div>' +
                 '<div class="csPickBar">' +
-                  '<div class="selectContainer"><select is="emby-select" class="csPickShow" label="Show"><option value="all" selected>All titles</option><option value="used">Qualifying titles</option><option value="out">Titles not qualifying</option><option value="never">Never-use list</option></select></div>' +
+                  '<div class="selectContainer"><select is="emby-select" class="csPickShow" label="Show"><option value="all" selected>All titles</option><option value="used">Qualifying titles</option><option value="out">Titles not qualifying</option><option value="always">Always-use list</option><option value="never">Never-use list</option></select></div>' +
                   '<div class="selectContainer"><select is="emby-select" class="csPickSort" label="Sort by"><option value="score" selected>Score, high to low</option><option value="name">Name</option></select></div>' +
                   '<div class="inputContainer"><input is="emby-input" type="text" class="csPickFilter" label="Search titles"></div>' +
                 '</div>' +
@@ -386,6 +405,7 @@
             '</div>';
           box.appendChild(d);
           d._excluded = (s.ExcludedItemIds || []).map(norm);
+          d._included = (s.IncludedItemIds || []).map(norm);
           d.querySelector('.csBest').value = s.BestPercent == null ? 25 : s.BestPercent;
           d.querySelector('.csMin').value = s.MinScore == null ? '' : s.MinScore;
           wireImages(d);
@@ -462,6 +482,7 @@
               BestPercent: currentBest(d),
               MinScore: currentMin(d),
               ExcludedItemIds: d._excluded,
+              IncludedItemIds: d._included,
               NextIndex: o.NextIndex || 0,
               BackupImagePath: o.BackupImagePath || null,
               LastImagePath: o.LastImagePath || null

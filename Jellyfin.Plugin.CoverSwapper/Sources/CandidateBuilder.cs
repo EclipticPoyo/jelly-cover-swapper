@@ -13,12 +13,13 @@ public enum TitleStatus
     Unscored,
     BelowMinimum,
     OutsideTop,
+    Always,
 }
 
 /// <summary>Chooses which titles may supply covers and hands back one image path per title.</summary>
 public static class CandidateBuilder
 {
-    // Titles with usable art, then those at or above the minimum score, then the best X% of those.
+    // Titles with usable art, then those at or above the minimum score, then the best X% of those; always-use titles skip both cutoffs.
     private static (List<(TitleInfo Title, List<string> Paths)> WithArt, List<(TitleInfo Title, List<string> Paths)> Eligible, IReadOnlyList<(TitleInfo Title, List<string> Paths)> Kept) Rank(
         IReadOnlyList<TitleInfo> titles, LibrarySetting library, Func<TitleInfo, double?> score, Func<string, ImageType, bool> usable)
     {
@@ -37,11 +38,15 @@ public static class CandidateBuilder
             }
         }
 
-        var eligible = library.MinScore is { } min
-            ? withArt.Where(x => score(x.Title) is { } sc && sc >= min).ToList()
-            : withArt;
         var excluded = library.ExcludedItemIds.ToHashSet();
-        var kept = BestOf.Select(eligible, library.BestPercent, x => x.Title.Id, x => score(x.Title), excluded);
+        var always = library.IncludedItemIds.ToHashSet();
+        var ranked = withArt.Where(x => !always.Contains(x.Title.Id)).ToList();
+        var eligible = library.MinScore is { } min
+            ? ranked.Where(x => score(x.Title) is { } sc && sc >= min).ToList()
+            : ranked;
+        var kept = BestOf.Select(eligible, library.BestPercent, x => x.Title.Id, x => score(x.Title), excluded)
+            .Concat(withArt.Where(x => always.Contains(x.Title.Id) && !excluded.Contains(x.Title.Id)))
+            .ToList();
         return (withArt, eligible, kept);
     }
 
@@ -71,13 +76,14 @@ public static class CandidateBuilder
         var hasArt = withArt.Select(x => x.Title.Id).ToHashSet();
         var isEligible = eligible.Select(x => x.Title.Id).ToHashSet();
         var used = kept.Select(x => x.Title.Id).ToHashSet();
+        var always = library.IncludedItemIds.ToHashSet();
         var ranking = library.BestPercent > 0 || library.MinScore is not null;
         return titles.Select(t =>
         {
             var sc = score(t);
             var status = skipped.Contains(t.Id) ? TitleStatus.Skipped
                 : !hasArt.Contains(t.Id) ? TitleStatus.NoArt
-                : used.Contains(t.Id) ? TitleStatus.Used
+                : used.Contains(t.Id) ? (always.Contains(t.Id) ? TitleStatus.Always : TitleStatus.Used)
                 : sc is null && ranking ? TitleStatus.Unscored
                 : !isEligible.Contains(t.Id) ? TitleStatus.BelowMinimum
                 : TitleStatus.OutsideTop;
