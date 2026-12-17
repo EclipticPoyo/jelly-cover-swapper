@@ -115,3 +115,61 @@ public class RotateCoversTaskTests
         Assert.Equal(l2.LibraryId, a.Applied.Single().Lib);
     }
 }
+
+public class ReviewFixTests
+{
+    private sealed class Applier : ICoverApplier
+    {
+        public int ApplyCount;
+        public Task<bool> ApplyAsync(Guid libraryId, string imagePath, CancellationToken ct) { ApplyCount++; return Task.FromResult(true); }
+        public Task<bool> RestoreAsync(LibrarySetting library, CancellationToken ct) { library.BackupImagePath = null; return Task.FromResult(true); }
+        public Task BackupIfNeededAsync(LibrarySetting library, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private sealed class Src : ICoverSource
+    {
+        public IReadOnlyList<string> GetCandidates(LibrarySetting library) => new[] { "only" };
+    }
+
+    private static CoverRotator Make(Applier a)
+        => new(a, _ => new Src(), NullLogger<CoverRotator>.Instance, new Random(1));
+
+    [Fact]
+    public async Task SingleCandidate_IsNotReappliedEveryRun()
+    {
+        var a = new Applier();
+        var cfg = new PluginConfiguration { Libraries = { new LibrarySetting { LibraryId = Guid.NewGuid(), Enabled = true } } };
+        var rot = Make(a);
+        await rot.RotateAsync(cfg, CancellationToken.None);
+        await rot.RotateAsync(cfg, CancellationToken.None);
+        Assert.Equal(1, a.ApplyCount);
+    }
+
+    [Fact]
+    public async Task RestoreAll_RestoresBackedUpLibraries_AndDisablesThem_ReturnsCount()
+    {
+        var withBackup = new LibrarySetting { LibraryId = Guid.NewGuid(), Enabled = true, BackupImagePath = "b.jpg", LastImagePath = "x" };
+        var without = new LibrarySetting { LibraryId = Guid.NewGuid(), Enabled = true };
+        var cfg = new PluginConfiguration { Libraries = { withBackup, without } };
+        var n = await Make(new Applier()).RestoreAllAsync(cfg, CancellationToken.None);
+        Assert.Equal(1, n);
+        Assert.False(withBackup.Enabled);
+        Assert.Null(withBackup.BackupImagePath);
+        Assert.Null(withBackup.LastImagePath);
+        Assert.True(without.Enabled);
+    }
+
+    [Fact]
+    public void Spread_CoversWholeListEvenly_WhenOverCap()
+    {
+        var all = Enumerable.Range(0, 1000).Select(i => i.ToString("D4")).ToList();
+        var picked = ContentArtworkSource.Spread(all, 200);
+        Assert.Equal(200, picked.Count);
+        Assert.Equal("0000", picked[0]);
+        Assert.True(string.CompareOrdinal(picked[^1], "0900") > 0);
+    }
+
+    [Fact]
+    public void Spread_ReturnsAll_WhenUnderCap()
+        => Assert.Equal(3, ContentArtworkSource.Spread(new[] { "a", "b", "c" }, 200).Count);
+}

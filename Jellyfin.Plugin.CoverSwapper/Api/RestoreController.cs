@@ -10,25 +10,17 @@ namespace Jellyfin.Plugin.CoverSwapper.Api;
 [Route("CoverSwapper")]
 public class RestoreController : ControllerBase
 {
-    private readonly ICoverApplier _applier;
+    private readonly CoverRotator _rotator;
 
-    public RestoreController(ICoverApplier applier) => _applier = applier;
+    public RestoreController(CoverRotator rotator) => _rotator = rotator;
 
-    /// <summary>Restores every library that has a backed-up original cover.</summary>
+    /// <summary>Restores every library that has a backed-up original cover and disables rotation for it.</summary>
     [HttpPost("RestoreOriginals")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<int>> RestoreOriginals(CancellationToken ct)
     {
         var plugin = Plugin.Instance ?? throw new InvalidOperationException("Plugin not initialised");
-        var restored = 0;
-        foreach (var lib in plugin.Configuration.Libraries.Where(l => l.BackupImagePath is not null))
-        {
-            if (await _applier.RestoreAsync(lib, ct).ConfigureAwait(false))
-            {
-                restored++;
-            }
-        }
-
+        var restored = await _rotator.RestoreAllAsync(plugin.Configuration, ct).ConfigureAwait(false);
         plugin.SaveConfiguration();
         return restored;
     }

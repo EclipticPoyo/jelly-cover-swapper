@@ -20,6 +20,22 @@ public class CoverRotator
         _rng = rng;
     }
 
+    public async Task<int> RestoreAllAsync(PluginConfiguration cfg, CancellationToken ct)
+    {
+        var restored = 0;
+        foreach (var lib in cfg.Libraries.Where(l => l.BackupImagePath is not null))
+        {
+            if (await _applier.RestoreAsync(lib, ct).ConfigureAwait(false))
+            {
+                lib.Enabled = false;
+                lib.LastImagePath = null;
+                restored++;
+            }
+        }
+
+        return restored;
+    }
+
     public async Task RotateAsync(PluginConfiguration cfg, CancellationToken ct)
     {
         foreach (var lib in cfg.Libraries)
@@ -45,6 +61,11 @@ public class CoverRotator
 
                 await _applier.BackupIfNeededAsync(lib, ct).ConfigureAwait(false);
                 var (path, next) = ImagePicker.Pick(candidates, lib.NextIndex, lib.Random, lib.LastImagePath, _rng);
+                if (candidates.Count == 1 && path == lib.LastImagePath)
+                {
+                    continue;
+                }
+
                 if (path is null || !await _applier.ApplyAsync(lib.LibraryId, path, ct).ConfigureAwait(false))
                 {
                     continue;

@@ -14,19 +14,35 @@ public class ContentArtworkSource : ICoverSource
 
     public ContentArtworkSource(ILibraryManager libraryManager) => _libraryManager = libraryManager;
 
+    public static IReadOnlyList<string> Spread(IReadOnlyList<string> sorted, int max)
+    {
+        if (sorted.Count <= max)
+        {
+            return sorted;
+        }
+
+        return Enumerable.Range(0, max).Select(i => sorted[(int)((long)i * sorted.Count / max)]).ToList();
+    }
+
     public IReadOnlyList<string> GetCandidates(LibrarySetting library)
     {
         // Items inside a library: query by ancestor (the library folder), recursive.
+        var folder = _libraryManager.GetItemById(library.LibraryId);
+        if (folder is null)
+        {
+            return Array.Empty<string>();
+        }
+
         var query = new InternalItemsQuery
         {
-            AncestorIds = new[] { library.LibraryId },
             Recursive = true,
             IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.MusicAlbum, BaseItemKind.Book, BaseItemKind.BoxSet },
-            Limit = 1000,
+            Limit = 5000,
         };
 
         var paths = new List<string>();
-        foreach (var item in _libraryManager.GetItemList(query))
+        // The parents overload expands a CollectionFolder into its physical folders (TopParentIds).
+        foreach (var item in _libraryManager.GetItemList(query, new List<BaseItem> { folder }))
         {
             foreach (var type in new[] { ImageType.Primary, ImageType.Backdrop })
             {
@@ -40,6 +56,6 @@ public class ContentArtworkSource : ICoverSource
             }
         }
 
-        return paths.Distinct(StringComparer.Ordinal).OrderBy(p => p, StringComparer.Ordinal).Take(MaxCandidates).ToList();
+        return Spread(paths.Distinct(StringComparer.Ordinal).OrderBy(p => p, StringComparer.Ordinal).ToList(), MaxCandidates);
     }
 }

@@ -46,6 +46,13 @@ public class CoverApplier : ICoverApplier
 
         Directory.CreateDirectory(BackupDir);
         var dest = Path.Combine(BackupDir, library.LibraryId.ToString("N") + Path.GetExtension(current.Path));
+        if (File.Exists(dest))
+        {
+            // Never overwrite an existing backup: it is the real original.
+            library.BackupImagePath = dest;
+            return;
+        }
+
         await using var src = File.OpenRead(current.Path);
         await using var dst = File.Create(dest);
         await src.CopyToAsync(dst, ct).ConfigureAwait(false);

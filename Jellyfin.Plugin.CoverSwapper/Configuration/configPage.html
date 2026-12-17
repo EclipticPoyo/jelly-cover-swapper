@@ -22,6 +22,11 @@
       var page = document.querySelector('#CoverSwapperPage');
       var box = page.querySelector('#csLibraries');
 
+      // The server serialises the Source enum as a name ("Folder"); accept the number too.
+      function isFolder(v) { return v === 1 || v === 'Folder' || v === '1'; }
+      function esc(t) {
+        return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
       function norm(id) { return String(id).replace(/-/g, '').toLowerCase(); }
 
       function render(folders, cfg) {
@@ -30,55 +35,70 @@
         box.innerHTML = '';
         folders.forEach(function (f) {
           var s = byId[norm(f.ItemId)] || {};
+          var folder = isFolder(s.Source);
           var d = document.createElement('div');
           d.className = 'csLib';
           d.dataset.id = f.ItemId;
-          d.dataset.next = s.NextIndex || 0;
-          d.dataset.backup = s.BackupImagePath || '';
-          d.dataset.last = s.LastImagePath || '';
           d.innerHTML =
-            '<h3>' + f.Name + '</h3>' +
+            '<h3>' + esc(f.Name) + '</h3>' +
             '<label><input type="checkbox" class="csEnabled"' + (s.Enabled ? ' checked' : '') + '> Enabled</label><br>' +
             '<label>Source <select class="csSource">' +
-              '<option value="0"' + (s.Source === 1 ? '' : ' selected') + '>Artwork from library items</option>' +
-              '<option value="1"' + (s.Source === 1 ? ' selected' : '') + '>Folder of images</option>' +
+              '<option value="0"' + (folder ? '' : ' selected') + '>Artwork from library items</option>' +
+              '<option value="1"' + (folder ? ' selected' : '') + '>Folder of images</option>' +
             '</select></label><br>' +
-            '<label>Folder path <input type="text" class="csFolder" style="width:28em" value="' + (s.FolderPath || '').replace(/"/g, '&quot;') + '"></label><br>' +
+            '<label>Folder path <input type="text" class="csFolder" style="width:28em" value="' + esc(s.FolderPath || '') + '"></label><br>' +
             '<label><input type="checkbox" class="csRandom"' + (s.Random ? ' checked' : '') + '> Random order</label>';
           box.appendChild(d);
         });
       }
 
+      function load() {
+        return Promise.all([ApiClient.getVirtualFolders(), ApiClient.getPluginConfiguration(pluginId)])
+          .then(function (r) { render(r[0], r[1]); });
+      }
+
       page.addEventListener('pageshow', function () {
         Dashboard.showLoadingMsg();
-        Promise.all([ApiClient.getVirtualFolders(), ApiClient.getPluginConfiguration(pluginId)])
-          .then(function (r) { render(r[0], r[1]); Dashboard.hideLoadingMsg(); });
+        load().then(Dashboard.hideLoadingMsg, function () { Dashboard.hideLoadingMsg(); });
       });
 
       page.querySelector('#CoverSwapperForm').addEventListener('submit', function (e) {
         e.preventDefault();
         Dashboard.showLoadingMsg();
         ApiClient.getPluginConfiguration(pluginId).then(function (cfg) {
+          // Rotation state (index, backup, last image) always comes from the fresh server copy,
+          // never from what this page loaded earlier, so a stale page cannot erase a backup.
+          var old = {};
+          (cfg.Libraries || []).forEach(function (l) { old[norm(l.LibraryId)] = l; });
           cfg.Libraries = Array.prototype.map.call(box.querySelectorAll('.csLib'), function (d) {
+            var o = old[norm(d.dataset.id)] || {};
             return {
               LibraryId: d.dataset.id,
               Enabled: d.querySelector('.csEnabled').checked,
               Source: parseInt(d.querySelector('.csSource').value, 10),
               FolderPath: d.querySelector('.csFolder').value || null,
               Random: d.querySelector('.csRandom').checked,
-              NextIndex: parseInt(d.dataset.next, 10) || 0,
-              BackupImagePath: d.dataset.backup || null,
-              LastImagePath: d.dataset.last || null
+              NextIndex: o.NextIndex || 0,
+              BackupImagePath: o.BackupImagePath || null,
+              LastImagePath: o.LastImagePath || null
             };
           });
           return ApiClient.updatePluginConfiguration(pluginId, cfg);
-        }).then(Dashboard.processPluginConfigurationUpdateResult);
+        }).then(Dashboard.processPluginConfigurationUpdateResult)
+          .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Save failed.'); });
       });
 
       page.querySelector('#csRestore').addEventListener('click', function () {
         Dashboard.showLoadingMsg();
-        ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('CoverSwapper/RestoreOriginals') })
-          .then(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Original covers restored.'); });
+        ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('CoverSwapper/RestoreOriginals'), dataType: 'json' })
+          .then(function (n) {
+            Dashboard.hideLoadingMsg();
+            Dashboard.alert(n > 0
+              ? n + ' library cover(s) restored and rotation disabled for them.'
+              : 'Nothing to restore: no backed-up covers.');
+            return load();
+          })
+          .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Restore failed.'); });
       });
     })();
   </script>
