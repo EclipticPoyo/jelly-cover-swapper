@@ -38,7 +38,7 @@
     #CoverSwapperPage .csPickBar > * { flex: 1 1 12em; min-width: 0; margin: 0; }
     #CoverSwapperPage .csPickList { max-height: 26em; overflow-y: auto; border: 1px solid rgba(128,128,128,.25); border-radius: .4em; padding: .3em; margin-top: .6em; }
     #CoverSwapperPage .csPickRow { display: flex; align-items: center; gap: .8em; padding: .3em .4em; cursor: pointer; border-radius: .3em; }
-    #CoverSwapperPage .csMode { flex: none; width: 7.5em; margin: 0; }
+    #CoverSwapperPage .csUse { flex: none; width: 1.3em; height: 1.3em; margin: 0 .3em; }
     #CoverSwapperPage .csPickRow:hover { background: rgba(128,128,128,.12); }
     #CoverSwapperPage .csPickRow img { width: 7em; height: 3.9375em; flex: none; object-fit: cover; border-radius: .2em; background: rgba(128,128,128,.25); }
     #CoverSwapperPage .csPickMain { flex: 1 1 auto; min-width: 0; }
@@ -223,7 +223,12 @@
         return d._blacklist.indexOf(id) >= 0 ? 'blacklist' : d._whitelist.indexOf(id) >= 0 ? 'whitelist' : 'auto';
       }
       function savedMode(t) { return t.status === 'Blacklisted' ? 'blacklist' : t.status === 'Whitelisted' ? 'whitelist' : 'auto'; }
-      function isUsed(d, t) { var m = modeOf(d, t); return m === 'whitelist' || (m === 'auto' && (t.status === 'Used' || t.status === 'Whitelisted')); }
+      // What a row's checkbox shows: your whitelist/blacklist choice, else what the score settings decide.
+      function isUsed(d, t) {
+        if (t.status === 'NoArt') { return false; }
+        var m = modeOf(d, t);
+        return m === 'whitelist' ? true : m === 'blacklist' ? false : !!t.auto;
+      }
 
       // The label and look of a row's status pill, from the server's reason and any unsaved tick.
       function pillFor(d, t) {
@@ -239,10 +244,11 @@
         pill.title = p.title;
         pill.className = 'csPill ' + p.cls;
         item.row.classList.toggle('csDim', t_isOut(d, item.t));
+        if (item.box) { item.box.checked = isUsed(d, item.t); }
       }
 
-      // Dim titles that are out for a scoring reason (not ones the user blacklisted).
-      function t_isOut(d, t) { return modeOf(d, t) === 'auto' && t.status !== 'Used' && t.status !== 'Whitelisted' && t.status !== 'Blacklisted'; }
+      // Dim titles that are not used.
+      function t_isOut(d, t) { return !isUsed(d, t); }
 
       // Builds the rows once per load; sorting and filtering only reorder and hide them.
       function buildRows(d, titles) {
@@ -251,8 +257,7 @@
         d._rows = titles.map(function (t) {
           var row = document.createElement('label');
           row.className = 'csPickRow';
-          row.innerHTML = '<select class="csMode" title="Automatic follows the score settings. Whitelist always uses the title. Blacklist never does.">' +
-              '<option value="auto">Automatic</option><option value="whitelist">Whitelist</option><option value="blacklist">Blacklist</option></select>' +
+          row.innerHTML = '<input type="checkbox" class="csUse" title="Use this title for covers">' +
             '<img loading="lazy" alt="" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Backdrop', { maxWidth: 240 }) + '">' +
             '<div class="csPickMain"><div class="csPickName">' + esc(t.name) + '</div><div class="csMuted csPickSrc" title="' + esc(t.source || '') + '">' + esc(t.source || '') + '</div></div>' +
             '<div class="csPickScore">' + fmtScore(t.score) + '</div><span class="csPill"></span>';
@@ -263,17 +268,20 @@
             if (next) { img.src = ApiClient.getUrl('Items/' + t.id + '/Images/' + next, { maxWidth: 240 }); }
           });
           var item = { t: t, row: row };
-          var sel = row.querySelector('.csMode');
-          sel.value = modeOf(d, t);
-          sel.addEventListener('click', function (e) { e.stopPropagation(); });
-          sel.addEventListener('change', function (e) {
-            var id = norm(t.id), v = e.target.value;
+          var box = row.querySelector('.csUse');
+          item.box = box;
+          box.disabled = t.status === 'NoArt';
+          box.checked = isUsed(d, t);
+          // Ticking against what the score settings decide records a whitelist or blacklist entry; matching them clears it.
+          box.addEventListener('change', function () {
+            var id = norm(t.id);
             d._blacklist = d._blacklist.filter(function (x) { return x !== id; });
             d._whitelist = d._whitelist.filter(function (x) { return x !== id; });
-            if (v === 'blacklist') { d._blacklist.push(id); }
-            if (v === 'whitelist') { d._whitelist.push(id); }
+            if (box.checked && !t.auto) { d._whitelist.push(id); }
+            if (!box.checked && t.auto) { d._blacklist.push(id); }
             updPickCount(d);
             refreshRow(d, item);
+            applyView(d);
           });
           refreshRow(d, item);
           list.appendChild(row);
@@ -303,7 +311,7 @@
         }).forEach(function (x) {
           var mode = modeOf(d, x.t), ok = true;
           if (show === 'used') { ok = isUsed(d, x.t); }
-          if (show === 'out') { ok = mode !== 'blacklist' && !isUsed(d, x.t); }
+          if (show === 'out') { ok = !isUsed(d, x.t); }
           if (show === 'blacklist') { ok = mode === 'blacklist'; }
           if (show === 'whitelist') { ok = mode === 'whitelist'; }
           x.row.style.display = ok && x.t.name.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
@@ -336,6 +344,12 @@
             clearTimeout(timer);
             timer = setTimeout(function () { loadTitles(d); }, 300);
           });
+        });
+        d.querySelector('.csClearBtn').addEventListener('click', function () {
+          d._blacklist = []; d._whitelist = [];
+          updPickCount(d);
+          (d._rows || []).forEach(function (x) { refreshRow(d, x); });
+          applyView(d);
         });
         d.querySelector('.csPickBtn').addEventListener('click', function () {
           var open = panel.style.display === 'none';
@@ -398,12 +412,13 @@
               '<div class="csUsedCount"></div>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Review titles</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
               '<div class="csPicker" style="display:none">' +
-                '<div class="csMuted">Each row shows whether a title is used, and why. Whitelist forces a title in, blacklist keeps it out, and Automatic follows the score settings. Changes apply when you save.' +
+                '<div class="csMuted">Each row shows whether a title is used, and why. Tick or untick a title to override the score settings: a title you tick that would not be used is whitelisted, and one you untick that would be used is blacklisted. Putting a title back the way the score settings have it clears your choice. Changes apply when you save.' +
                 '<div class="csPickBar">' +
                   '<div class="selectContainer"><select is="emby-select" class="csPickShow" label="Show"><option value="all" selected>All titles</option><option value="used">Used</option><option value="out">Not used</option><option value="whitelist">Whitelist</option><option value="blacklist">Blacklist</option></select></div>' +
                   '<div class="selectContainer"><select is="emby-select" class="csPickSort" label="Sort by"><option value="score" selected>Score (high to low)</option><option value="name">Name</option></select></div>' +
                   '<div class="inputContainer"><input is="emby-input" type="text" class="csPickFilter" label="Search titles"></div>' +
                 '</div>' +
+                '<div class="csBtns"><button is="emby-button" type="button" class="raised csClearBtn"><span>Clear all overrides</span></button></div>' +
                 '<div class="csPickList"></div>' +
               '</div>' +
             '</div>' +

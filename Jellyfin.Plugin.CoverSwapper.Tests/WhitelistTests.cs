@@ -69,6 +69,28 @@ public class WhitelistTests
     }
 
     [Fact]
+    public void Overview_AutoUsed_IgnoresTheListsSoARowKnowsWhatUntickingMeans()
+    {
+        var titles = Enumerable.Range(1, 8).Select(n => Title(n)).ToList();
+        // 8 is top and would be used automatically, but is blacklisted; 1 would not be used, but is whitelisted.
+        var lib = new LibrarySetting { BestPercent = 25, BlacklistedItemIds = { Id(8) }, WhitelistedItemIds = { Id(1) } };
+        var o = CandidateBuilder.Overview(titles, lib, Scores(EightScores), (_, _) => true);
+        Assert.True(o.Single(x => x.Title.Id == Id(8)).AutoUsed);
+        Assert.Equal(TitleStatus.Blacklisted, o.Single(x => x.Title.Id == Id(8)).Status);
+        Assert.False(o.Single(x => x.Title.Id == Id(1)).AutoUsed);
+        Assert.Equal(TitleStatus.Whitelisted, o.Single(x => x.Title.Id == Id(1)).Status);
+        Assert.True(o.Single(x => x.Title.Id == Id(7)).AutoUsed);
+        Assert.False(o.Single(x => x.Title.Id == Id(3)).AutoUsed);
+    }
+
+    [Fact]
+    public void Overview_AutoUsed_IsFalseWithoutUsableArt()
+    {
+        var o = CandidateBuilder.Overview(new[] { Title(1, art: false) }, new LibrarySetting { BestPercent = 0 }, _ => null, (_, _) => true);
+        Assert.False(o[0].AutoUsed);
+    }
+
+    [Fact]
     public void WithPreview_CopiesTheWhitelist()
     {
         var lib = new LibrarySetting { WhitelistedItemIds = { Id(1) } };

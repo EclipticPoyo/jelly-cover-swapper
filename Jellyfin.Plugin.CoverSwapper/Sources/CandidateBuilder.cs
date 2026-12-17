@@ -68,8 +68,8 @@ public static class CandidateBuilder
         }).ToList();
     }
 
-    /// <summary>Every title with its score and the reason it is or is not used.</summary>
-    public static IReadOnlyList<(TitleInfo Title, double? Score, TitleStatus Status)> Overview(IReadOnlyList<TitleInfo> titles, LibrarySetting library, Func<TitleInfo, double?> score, Func<string, ImageType, bool> usable)
+    /// <summary>Every title with its score, the reason it is or is not used, and whether it would be used with no whitelist or blacklist (AutoUsed).</summary>
+    public static IReadOnlyList<(TitleInfo Title, double? Score, TitleStatus Status, bool AutoUsed)> Overview(IReadOnlyList<TitleInfo> titles, LibrarySetting library, Func<TitleInfo, double?> score, Func<string, ImageType, bool> usable)
     {
         var (withArt, eligible, kept) = Rank(titles, library, score, usable);
         var blacklisted = library.BlacklistedItemIds.ToHashSet();
@@ -77,6 +77,10 @@ public static class CandidateBuilder
         var isEligible = eligible.Select(x => x.Title.Id).ToHashSet();
         var used = kept.Select(x => x.Title.Id).ToHashSet();
         var whitelisted = library.WhitelistedItemIds.ToHashSet();
+        var plain = (LibrarySetting)library.WithPreview(null, null);
+        plain.BlacklistedItemIds = new List<Guid>();
+        plain.WhitelistedItemIds = new List<Guid>();
+        var autoUsed = Rank(titles, plain, score, usable).Kept.Select(x => x.Title.Id).ToHashSet();
         var ranking = library.BestPercent > 0 || library.MinScore is not null;
         return titles.Select(t =>
         {
@@ -87,7 +91,7 @@ public static class CandidateBuilder
                 : sc is null && ranking ? TitleStatus.Unscored
                 : !isEligible.Contains(t.Id) ? TitleStatus.BelowMinimum
                 : TitleStatus.OutsideTop;
-            return (t, sc, status);
+            return (t, sc, status, autoUsed.Contains(t.Id));
         }).ToList();
     }
 }
