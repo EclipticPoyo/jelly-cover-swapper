@@ -55,7 +55,7 @@
 
         <div class="csCard" id="csTemplate">
           <h3>Cover template</h3>
-          <div class="csMuted">Design one in Figurehead (<b>Export template</b>), upload it here, then switch on <b>Apply template</b> for the libraries that should show their own name on the cover. Artwork mode only.</div>
+          <div class="csMuted">Design one in Figurehead (<b>Export template</b>), upload it here, and every library in artwork mode shows its own name on the cover (switch it off below to use plain artwork). Not used with uploaded images.</div>
           <div class="csTplBody">
             <div class="csTplActions">
               <input type="file" id="csTemplateFile" class="csFile" accept=".coverswap,.zip">
@@ -63,7 +63,7 @@
                 <button is="emby-button" type="button" id="csTemplateChoose" class="raised"><span>Upload template</span></button>
                 <button is="emby-button" type="button" id="csTemplateRemove" class="raised" style="display:none"><span>Remove template</span></button>
               </div>
-              <div style="margin-top:.8em"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="csApplyAll"><span>Apply template to all libraries in artwork mode</span></label></div>
+              <div style="margin-top:.8em"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="csApplyAll"><span>Draw the library name on every artwork-mode cover</span></label></div>
               <div class="csMuted" id="csTemplateState" style="margin-top:.8em">No template uploaded.</div>
               <div id="csTemplateError" class="csError" role="alert"></div>
             </div>
@@ -118,10 +118,7 @@
         d.querySelector('.csFolderRow').style.display = folder ? '' : 'none';
         d.querySelector('.csImagesRow').style.display = folder ? 'none' : '';
         var all = page.querySelector('#csApplyAll').checked;
-        var cb = d.querySelector('.csUseTemplate'), off = !hasTemplate || folder || all;
-        cb.disabled = off;
-        if (off && !all) { cb.checked = false; }
-        d.querySelector('.csTplHint').textContent = !hasTemplate ? 'Upload a template first' : (folder ? 'Artwork mode only' : (all ? 'On for all libraries' : ''));
+        d.querySelector('.csTplHint').textContent = folder && all && hasTemplate ? 'Template is not used with uploaded images' : '';
         d.classList.toggle('csOff', !d.querySelector('.csEnabled').checked);
       }
       function syncAll() { Array.prototype.forEach.call(box.querySelectorAll('.csLib'), syncCard); }
@@ -247,7 +244,7 @@
             '</div>' +
             '<h4>Options</h4><div class="csChecks">' +
               check('csRandom', 'Random order', s.Random) +
-              '<span>' + check('csUseTemplate', 'Apply template', s.UseTemplate) + '<span class="csHint csTplHint"></span></span>' +
+              '<span class="csHint csTplHint"></span>' +
             '</div>';
           box.appendChild(d);
           d._excluded = (s.ExcludedItemIds || []).map(norm);
@@ -321,7 +318,6 @@
               UsePosters: d.querySelector('.csPosters').checked,
               UseThumbs: d.querySelector('.csThumbs').checked,
               UseBanners: d.querySelector('.csBanners').checked,
-              UseTemplate: d.querySelector('.csUseTemplate').checked,
               ExcludedItemIds: d._excluded,
               NextIndex: o.NextIndex || 0,
               BackupImagePath: o.BackupImagePath || null,

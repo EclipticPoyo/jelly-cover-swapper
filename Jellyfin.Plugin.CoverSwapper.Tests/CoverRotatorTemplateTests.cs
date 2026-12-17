@@ -48,11 +48,11 @@ public class CoverRotatorTemplateTests
     private static CoverRotator Make(Applier a, Compositor c, Func<TemplateFile?> tpl, Func<Guid, string?> name, params string[] items)
         => new(a, _ => new Source(items), NullLogger<CoverRotator>.Instance, new Random(1), c, tpl, name, "comp");
 
-    private static LibrarySetting Lib(bool useTemplate = true, SourceKind source = SourceKind.ContentArtwork)
-        => new() { LibraryId = Guid.NewGuid(), Enabled = true, UseTemplate = useTemplate, Source = source };
+    private static LibrarySetting Lib(SourceKind source = SourceKind.ContentArtwork)
+        => new() { LibraryId = Guid.NewGuid(), Enabled = true, Source = source };
 
     [Fact]
-    public async Task UseTemplate_AppliesComposite_AndRecordsSourceAsLast()
+    public async Task DefaultConfig_AppliesComposite_AndRecordsSourceAsLast()
     {
         var a = new Applier(); var c = new Compositor(); var lib = Lib();
         await Make(a, c, () => Tpl, _ => "Anime", "x.jpg").RotateAsync(new PluginConfiguration { Libraries = { lib } }, CancellationToken.None);
@@ -73,15 +73,15 @@ public class CoverRotatorTemplateTests
     }
 
     [Fact]
-    public async Task ApplyTemplateToAll_ComposesEvenWhenLibraryFlagIsOff_ButNotForUploadedImages()
+    public async Task ApplyTemplateToAll_Composes_ButNotForUploadedImages()
     {
         var a = new Applier(); var c = new Compositor();
-        var cfg = new PluginConfiguration { ApplyTemplateToAll = true, Libraries = { Lib(useTemplate: false) } };
+        var cfg = new PluginConfiguration { ApplyTemplateToAll = true, Libraries = { Lib() } };
         await Make(a, c, () => Tpl, _ => "Anime", "x.jpg").RotateAsync(cfg, CancellationToken.None);
         Assert.Single(c.Calls);
 
         var a2 = new Applier(); var c2 = new Compositor();
-        var cfg2 = new PluginConfiguration { ApplyTemplateToAll = true, Libraries = { Lib(useTemplate: false, source: SourceKind.Folder) } };
+        var cfg2 = new PluginConfiguration { ApplyTemplateToAll = true, Libraries = { Lib(source: SourceKind.Folder) } };
         await Make(a2, c2, () => Tpl, _ => "Anime", "x.jpg").RotateAsync(cfg2, CancellationToken.None);
         Assert.Empty(c2.Calls);
     }
@@ -90,7 +90,7 @@ public class CoverRotatorTemplateTests
     public async Task TemplateNotRequested_AppliesPlainArtwork()
     {
         var a = new Applier(); var c = new Compositor();
-        await Make(a, c, () => Tpl, _ => "Anime", "x.jpg").RotateAsync(new PluginConfiguration { Libraries = { Lib(useTemplate: false) } }, CancellationToken.None);
+        await Make(a, c, () => Tpl, _ => "Anime", "x.jpg").RotateAsync(new PluginConfiguration { ApplyTemplateToAll = false, Libraries = { Lib() } }, CancellationToken.None);
         Assert.Empty(c.Calls);
         Assert.Equal("x.jpg", a.Applied.Single());
     }
@@ -127,7 +127,7 @@ public class CoverRotatorTemplateTests
     [Fact]
     public async Task ComposeThrows_FallsBackToPlain_AndContinues()
     {
-        var a = new Applier(); var c = new Compositor { Throw = true }; var l1 = Lib(); var l2 = Lib(useTemplate: false);
+        var a = new Applier(); var c = new Compositor { Throw = true }; var l1 = Lib(); var l2 = Lib();
         await Make(a, c, () => Tpl, _ => "Anime", "x.jpg").RotateAsync(new PluginConfiguration { Libraries = { l1, l2 } }, CancellationToken.None);
         Assert.Equal(new[] { "x.jpg", "x.jpg" }, a.Applied);
     }

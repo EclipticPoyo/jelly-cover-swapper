@@ -57,16 +57,21 @@ public class CoverRotator
     // The path to apply: a composite with the template when the library asks for one and everything is in place, else the plain image.
     private string ComposeIfWanted(PluginConfiguration cfg, LibrarySetting lib, string path)
     {
-        if (!(cfg.ApplyTemplateToAll || lib.UseTemplate) || lib.Source != SourceKind.ContentArtwork || _compositor is null || _compositeDir is null)
+        if (!cfg.ApplyTemplateToAll || lib.Source != SourceKind.ContentArtwork || _compositor is null || _compositeDir is null)
         {
             return path;
         }
 
         var template = _template?.Invoke();
-        var name = _libraryName?.Invoke(lib.LibraryId);
-        if (template is null || string.IsNullOrWhiteSpace(name))
+        if (template is null)
         {
-            _logger.LogWarning("Library {Library} has Apply template ticked but no template or library name is available; using plain artwork", lib.LibraryId);
+            return path;
+        }
+
+        var name = _libraryName?.Invoke(lib.LibraryId);
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            _logger.LogWarning("Library {Library} has no name available for the template; using plain artwork", lib.LibraryId);
             return path;
         }
 

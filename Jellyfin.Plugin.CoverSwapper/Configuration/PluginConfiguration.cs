@@ -35,14 +35,7 @@ public class LibrarySetting
 
     public bool UseBanners { get; set; }
 
-    // Draw the library name on the cover using the uploaded template (artwork mode only).
-    public bool UseTemplate { get; set; }
-
-    // Artwork mode skips titles rated below this (null = no minimum), and any title listed in ExcludedItemIds.
-    public double? MinRating { get; set; }
-
-    // With a minimum set, also skip titles that have no rating.
-    public bool SkipUnrated { get; set; }
+    // Artwork mode never uses the titles listed here.
 
     public List<Guid> ExcludedItemIds { get; set; } = new();
 }
@@ -51,8 +44,8 @@ public class PluginConfiguration : BasePluginConfiguration
 {
     public int IntervalMinutes { get; set; } = 30;
 
-    // Draw the template on every artwork-mode library; when off, each library's own UseTemplate decides.
-    public bool ApplyTemplateToAll { get; set; }
+    // Draw the library name on every artwork-mode cover using the uploaded template (on by default).
+    public bool ApplyTemplateToAll { get; set; } = true;
 
     // Artwork mode, all libraries: skip titles whose community rating is below this (null = no minimum).
     public double? MinRating { get; set; }
