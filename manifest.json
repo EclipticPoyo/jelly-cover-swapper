@@ -8,6 +8,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.3.6.0",
+                "changelog": "Skip list shows only titles covers can come from, with 16:9 backdrop previews",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/EclipticPoyo/jelly-cover-swapper/releases/download/v0.3.6.0/cover-swapper_0.3.6.0.zip",
+                "checksum": "AC6506D5D493FBE5CE1B7CEB731766C6",
+                "timestamp": "2026-12-17T03:56:24Z"
+            },
+            {
                 "version": "0.3.5.0",
                 "changelog": "Only use acclaimed titles: top-N rated per library and a minimum critic rating",
                 "targetAbi": "12.0.0.0",
