@@ -7,7 +7,8 @@ namespace Jellyfin.Plugin.CoverSwapper.Rendering;
 /// <summary>Draws a library's name in the style a template's title describes, following Figurehead's text rendering.</summary>
 public static class TitleDrawer
 {
-    private const float MinSize = 8;
+    private const float BaselineRatio = 0.31415f;
+    private const float BoxRatio = 1.13f;
 
     public static void Draw(SKCanvas canvas, TitleSpec t, string libraryName)
     {
@@ -27,21 +28,24 @@ public static class TitleDrawer
         var fallbacks = new Dictionary<int, SKTypeface>();
         try
         {
-            var (size, spacing) = Fit(runes, primary, fallbacks, t);
-            var glyphs = Layout(runes, primary, fallbacks, size, spacing, out var width);
-            using var metricsFont = new SKFont(primary, size);
-            var m = metricsFont.Metrics;
-            var lineH = m.Descent - m.Ascent;
-            var left = string.Equals(t.Align, "left", StringComparison.OrdinalIgnoreCase) ? t.X : t.X - width / 2;
-            var baseline = t.Y - lineH / 2 - m.Ascent;
+            var size = Math.Max(1f, t.Size);
+            var glyphs = Layout(runes, primary, fallbacks, size, t.Spacing, out var width);
+
+            // Figurehead (Fabric) anchors a title by fixed fractions of its size: the baseline sits 0.31415 x size below y
+            // and the line box is 1.13 x size tall, whatever the font. It shrinks the whole object to fit its room.
+            var scale = width > 0 && t.Room > 0 ? Math.Min(1f, t.Room / width) : 1f;
+            var align = (t.Align ?? "center").ToLowerInvariant();
+            var left = align == "left" ? 0 : align == "right" ? -width : -width / 2;
+            var baseline = BaselineRatio * size;
+            var boxH = BoxRatio * size;
 
             canvas.Save();
             canvas.Translate(t.X, t.Y);
             canvas.RotateDegrees(t.Angle);
-            canvas.Translate(-t.X, -t.Y);
+            canvas.Scale(scale, scale);
             try
             {
-                using var fill = FillPaint(t.Fill, left, baseline + m.Ascent, width, lineH);
+                using var fill = FillPaint(t.Fill, left, -boxH / 2, width, boxH);
                 if (t.Glow.Blur > 0)
                 {
                     using var glowFilter = SKImageFilter.CreateDropShadow(0, 0, t.Glow.Blur / 2, t.Glow.Blur / 2, Color(t.Glow.Color, SKColors.White));
@@ -73,31 +77,6 @@ public static class TitleDrawer
 
     private sealed record Glyph(string Text, SKFont Font, float X);
 
-    private static (float Size, float Spacing) Fit(int[] runes, SKTypeface primary, Dictionary<int, SKTypeface> fb, TitleSpec t)
-    {
-        var size = Math.Max(MinSize, t.Size);
-        var spacing = t.Spacing;
-        for (var i = 0; i < 8; i++)
-        {
-            var glyphs = Layout(runes, primary, fb, size, spacing, out var w);
-            foreach (var g in glyphs)
-            {
-                g.Font.Dispose();
-            }
-
-            if (w <= t.Room || size <= MinSize)
-            {
-                break;
-            }
-
-            var k = Math.Min(0.99f, t.Room / w);
-            spacing *= Math.Max(k, MinSize / size);
-            size = Math.Max(MinSize, size * k);
-        }
-
-        return (size, spacing);
-    }
-
     private static List<Glyph> Layout(int[] runes, SKTypeface primary, Dictionary<int, SKTypeface> fb, float size, float spacing, out float width)
     {
         var list = new List<Glyph>(runes.Length);
@@ -122,7 +101,7 @@ public static class TitleDrawer
             x += font.MeasureText(s) + spacing;
         }
 
-        width = x;
+        width = Math.Max(0, x - spacing); // Fabric leaves the spacing after the last letter out of the width
         return list;
     }
 
