@@ -1,72 +1,74 @@
-/* Cover Swapper: redraws a library's cover in the web client as soon as the server swaps it, crossfading to the new picture, with no page reload.
-   Optional. Load it with JS Injector, File Transformation, or <script src="/CoverSwapper/client.js"></script>. */
+/* Cover Swapper: when the server swaps a library's cover, the web client crossfades from the old picture to the new one, with no page reload.
+   Optional. Load it with JS Injector (Script URL: /CoverSwapper/client.js), File Transformation, or <script src="/CoverSwapper/client.js"></script>.
+   Debugging: run localStorage.csDebug = 1 in the browser console and reload to see what it does. */
 (function () {
   if (window.__coverSwapperLive) { return; }
   window.__coverSwapperLive = true;
 
+  var FADE_MS = 1000;
   var PATH = /\/Items\/([0-9a-f-]{32,36})\/Images\/Primary/i;
-  function norm(id) { return String(id).replace(/-/g, '').toLowerCase(); }
-
-  // Adds or replaces a cache-busting parameter so the browser fetches the new picture.
-  function bust(url, stamp) {
-    if (/[?&]cs=/.test(url)) { return url.replace(/([?&]cs=)[^&"')]*/, '$1' + stamp); }
-    return url + (url.indexOf('?') === -1 ? '?' : '&') + 'cs=' + stamp;
-  }
-
-  var FADE_MS = 900;
   var BG_URL = /url\((["']?)(.*?)\1\)/;
+  function log() { if (localStorage.getItem('csDebug')) { console.log.apply(console, ['[CoverSwapper]'].concat([].slice.call(arguments))); } }
+  function norm(id) { return String(id).replace(/-/g, '').toLowerCase(); }
+  function strip(u) { return u.replace(/([?&])cs=[^&"')]*&?/, '$1').replace(/[?&]$/, ''); }
+  function bust(u, stamp) { return strip(u) + (strip(u).indexOf('?') === -1 ? '?' : '&') + 'cs=' + stamp; }
 
-  // Loads the new picture first, fades it in over the old one, then makes the swap permanent.
-  function crossfade(el, isImg, newUrl) {
-    if (el.__csFading) { return; }
-    el.__csFading = true;
-    var pre = new Image();
-    var finish = function (o) {
-      if (isImg) { el.src = newUrl; } else { el.style.backgroundImage = 'url("' + newUrl + '")'; }
-      if (o && o.parentNode) { o.parentNode.removeChild(o); }
-      el.__csFading = false;
-    };
-    pre.onerror = function () { finish(null); };
-    pre.onload = function () {
-      var cs = window.getComputedStyle(el);
-      var host = isImg ? (el.offsetParent || el.parentElement) : el;
-      if (!host) { finish(null); return; }
-      if (window.getComputedStyle(host).position === 'static') { host.style.position = 'relative'; }
-      var o = document.createElement('div');
-      o.style.cssText = 'position:absolute;pointer-events:none;opacity:0;z-index:0;background-repeat:no-repeat;transition:opacity ' + FADE_MS + 'ms ease;';
-      if (isImg) {
-        o.style.left = el.offsetLeft + 'px'; o.style.top = el.offsetTop + 'px';
-        o.style.width = el.offsetWidth + 'px'; o.style.height = el.offsetHeight + 'px';
-        o.style.backgroundSize = cs.objectFit === 'contain' ? 'contain' : 'cover';
-        o.style.backgroundPosition = 'center';
-      } else {
-        o.style.left = '0'; o.style.top = '0'; o.style.right = '0'; o.style.bottom = '0';
-        o.style.backgroundSize = cs.backgroundSize; o.style.backgroundPosition = cs.backgroundPosition;
-      }
-      o.style.borderRadius = cs.borderRadius;
-      o.style.backgroundImage = 'url("' + newUrl + '")';
-      if (isImg) { host.appendChild(o); } else { host.insertBefore(o, host.firstChild); }
-      void o.offsetWidth;
-      o.style.opacity = '1';
-      setTimeout(function () { finish(o); }, FADE_MS + 60);
-    };
-    pre.src = newUrl;
+  function urlOf(el) {
+    var src = el.tagName === 'IMG' ? (el.currentSrc || el.src) : (BG_URL.exec(el.style.backgroundImage) || [])[2];
+    return src && PATH.test(src) ? src : null;
+  }
+  function idOf(url) { return norm(PATH.exec(url)[1]); }
+  function tiles() {
+    var out = [], nodes = document.querySelectorAll('img, [style*="background-image"]');
+    for (var i = 0; i < nodes.length; i++) { var u = urlOf(nodes[i]); if (u) { out.push({ el: nodes[i], url: u, id: idOf(u) }); } }
+    return out;
   }
 
-  function refresh(ids) {
-    var wanted = {};
+  // What each library's cover looked like at the last look, so the old picture is still known once the client has swapped it.
+  var seen = {};
+  function scan() { tiles().forEach(function (t) { seen[t.id] = t.url; }); }
+  scan();
+  setInterval(function () { if (!document.hidden) { scan(); } }, 1000);
+
+  function fade(el, oldUrl, target) {
+    var pre = new Image();
+    pre.onload = function () {
+      var rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) { return; }
+      var isImg = el.tagName === 'IMG', cs = window.getComputedStyle(el);
+      if (isImg) { if (el.src !== target) { el.src = target; } }
+      else if (urlOf(el) !== target) { el.style.backgroundImage = 'url("' + target + '")'; }
+      var o = document.createElement('div');
+      o.style.cssText = 'position:fixed;pointer-events:none;z-index:1000;opacity:1;background-repeat:no-repeat;background-position:center;transition:opacity ' + FADE_MS + 'ms ease;';
+      o.style.left = rect.left + 'px'; o.style.top = rect.top + 'px';
+      o.style.width = rect.width + 'px'; o.style.height = rect.height + 'px';
+      o.style.backgroundSize = isImg ? (cs.objectFit === 'contain' ? 'contain' : 'cover') : (cs.backgroundSize || 'cover');
+      o.style.borderRadius = cs.borderRadius;
+      o.style.backgroundImage = 'url("' + oldUrl + '")';
+      document.body.appendChild(o);
+      void o.offsetWidth;
+      o.style.opacity = '0';
+      setTimeout(function () { if (o.parentNode) { o.parentNode.removeChild(o); } }, FADE_MS + 150);
+      log('fading', oldUrl, '->', target);
+    };
+    pre.src = target;
+  }
+
+  function changed(ids) {
+    var wanted = {}, before = {};
     ids.forEach(function (id) { wanted[norm(id)] = true; });
+    Object.keys(wanted).forEach(function (id) { before[id] = seen[id]; });
+    log('LibraryChanged for', Object.keys(wanted), 'known covers:', before);
     var stamp = Date.now();
-    var nodes = document.querySelectorAll('img, [style*="background-image"]');
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      var isImg = el.tagName === 'IMG';
-      var src = isImg ? (el.currentSrc || el.src) : el.style.backgroundImage;
-      var m = src && PATH.exec(src);
-      if (!m || !wanted[norm(m[1])]) { continue; }
-      var url = isImg ? el.src : (BG_URL.exec(el.style.backgroundImage) || [])[2];
-      if (url) { crossfade(el, isImg, bust(url, stamp)); }
-    }
+    // Give the client a moment to redraw on its own; whatever is on screen after that is faded in over the old picture.
+    setTimeout(function () {
+      tiles().forEach(function (t) {
+        var old = before[t.id];
+        if (!wanted[t.id] || !old) { return; }
+        var target = strip(t.url) === strip(old) ? bust(t.url, stamp) : t.url;
+        fade(t.el, old, target);
+      });
+    }, 400);
   }
 
   function onMessage(ev) {
@@ -75,18 +77,22 @@
       var msg = JSON.parse(ev.data);
       if (msg.MessageType !== 'LibraryChanged' || !msg.Data) { return; }
       var ids = (msg.Data.ItemsUpdated || []).concat(msg.Data.ItemsAdded || []);
-      if (ids.length) { refresh(ids); }
+      if (ids.length) { changed(ids); }
     } catch (e) { /* not for us */ }
   }
 
-  // The client opens its own socket; listening on every socket needs no access to its internals.
+  // The client opens its own socket. Listen on sockets opened after this script, and on one opened before it as soon as it sends anything.
   var Native = window.WebSocket;
+  function attach(ws) { if (!ws.__csListening) { ws.__csListening = true; ws.addEventListener('message', onMessage); log('listening on', ws.url); } }
   function Wrapped(url, protocols) {
     var ws = protocols === undefined ? new Native(url) : new Native(url, protocols);
-    ws.addEventListener('message', onMessage);
+    attach(ws);
     return ws;
   }
   Wrapped.prototype = Native.prototype;
   ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k) { Wrapped[k] = Native[k]; });
+  var nativeSend = Native.prototype.send;
+  Native.prototype.send = function () { attach(this); return nativeSend.apply(this, arguments); };
   window.WebSocket = Wrapped;
+  log('loaded');
 })();

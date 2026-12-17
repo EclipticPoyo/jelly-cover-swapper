@@ -9,6 +9,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.3.16.0",
+                "changelog": "Web client script rewritten: crossfades from the old cover even when the client redraws first, and attaches to an already-open connection; localStorage.csDebug=1 logs what it does",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://github.com/EclipticPoyo/jelly-cover-swapper/releases/download/v0.3.16.0/cover-swapper_0.3.16.0.zip",
+                "checksum": "E5356875FF7D9D839980F169542BEF4B",
+                "timestamp": "2026-12-17T14:07:31Z"
+            },
+            {
                 "version": "0.3.15.0",
                 "changelog": "Covers in every library now change at the same moment; optional web client script crossfades to the new cover",
                 "targetAbi": "12.0.0.0",
