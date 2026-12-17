@@ -8,9 +8,10 @@ namespace Jellyfin.Plugin.CoverSwapper.Tests;
 public class RefreshSelectionTests
 {
     [Fact]
-    public void OnlyEnabledArtworkLibraries_WithBestPercentOn_NeedScores()
+    public void OnlyEnabledArtworkLibraries_RankingByScore_NeedScores()
     {
         var want = new LibrarySetting { Enabled = true, BestPercent = 25 };
+        var minOnly = new LibrarySetting { Enabled = true, BestPercent = 0, MinScore = 7 };
         var cfg = new PluginConfiguration
         {
             Libraries =
@@ -19,9 +20,10 @@ public class RefreshSelectionTests
                 new LibrarySetting { Enabled = false, BestPercent = 25 },
                 new LibrarySetting { Enabled = true, BestPercent = 0 },
                 new LibrarySetting { Enabled = true, BestPercent = 25, Source = SourceKind.Folder },
+                minOnly,
             },
         };
-        Assert.Equal(new[] { want }, RefreshScoresTask.LibrariesNeedingScores(cfg));
+        Assert.Equal(new[] { want, minOnly }, RefreshScoresTask.LibrariesNeedingScores(cfg));
     }
 
     [Fact]

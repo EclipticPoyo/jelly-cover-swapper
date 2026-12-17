@@ -33,34 +33,41 @@
     #CoverSwapperPage .csThumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     #CoverSwapperPage .csDel { position: absolute; top: .25em; right: .25em; width: 1.8em; height: 1.8em; border: 0; border-radius: 50%; background: rgba(0,0,0,.7); color: #fff; font-size: 1.1em; line-height: 1; cursor: pointer; }
     #CoverSwapperPage .csPicker { margin-top: .8em; }
-    #CoverSwapperPage .csPickList { max-height: 22em; overflow-y: auto; border: 1px solid rgba(128,128,128,.25); border-radius: .4em; padding: .3em; }
-    #CoverSwapperPage .csPickRow { display: flex; align-items: center; gap: .7em; padding: .25em .4em; cursor: pointer; }
+    #CoverSwapperPage .csPickBar { display: flex; gap: 1em 1.5em; flex-wrap: wrap; align-items: flex-end; }
+    #CoverSwapperPage .csPickBar > * { flex: 1 1 12em; min-width: 0; margin: 0; }
+    #CoverSwapperPage .csPickList { max-height: 26em; overflow-y: auto; border: 1px solid rgba(128,128,128,.25); border-radius: .4em; padding: .3em; margin-top: .6em; }
+    #CoverSwapperPage .csPickRow { display: flex; align-items: center; gap: .8em; padding: .3em .4em; cursor: pointer; border-radius: .3em; }
+    #CoverSwapperPage .csPickRow:hover { background: rgba(128,128,128,.12); }
     #CoverSwapperPage .csPickRow img { width: 7em; height: 3.9375em; flex: none; object-fit: cover; border-radius: .2em; background: rgba(128,128,128,.25); }
-    #CoverSwapperPage .csPickRow span:nth-of-type(1) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #CoverSwapperPage .csPickBar { display: flex; gap: 1.5em; flex-wrap: wrap; align-items: center; }
-    #CoverSwapperPage .csPickBar .selectContainer { flex: 0 1 14em; margin: 0; }
-    #CoverSwapperPage .csPickSummary { margin: .4em 0; }
-    #CoverSwapperPage .csPickRow .csPickSrc { flex: 0 1 17em; min-width: 0; font-size: .8em; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #CoverSwapperPage .csPickRow.csDim { opacity: .45; }
+    #CoverSwapperPage .csPickMain { flex: 1 1 auto; min-width: 0; }
+    #CoverSwapperPage .csPickName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #CoverSwapperPage .csPickSrc { font-size: .8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #CoverSwapperPage .csPickScore { flex: none; width: 2.6em; text-align: right; font-weight: 600; }
+    #CoverSwapperPage .csPill { flex: none; width: 11.5em; text-align: center; font-size: .8em; padding: .25em .5em; border-radius: 1em; background: rgba(128,128,128,.22); }
+    #CoverSwapperPage .csPill.csPillOn { background: rgba(70,170,100,.3); }
+    #CoverSwapperPage .csPill.csPillPending { background: rgba(220,160,40,.3); }
+    #CoverSwapperPage .csPickRow.csDim .csPickName, #CoverSwapperPage .csPickRow.csDim .csPickScore, #CoverSwapperPage .csPickRow.csDim img { opacity: .5; }
+    #CoverSwapperPage .csQualify { margin: .8em 0 0; }
+    #CoverSwapperPage .csField h4 { margin-top: 0; }
     #CoverSwapperPage .csEmpty { opacity: .7; padding: 1em 0; }
   </style>
   <div data-role="content">
     <div class="content-primary csWrap">
       <form id="CoverSwapperForm">
         <h2>Cover Swapper</h2>
-        <p class="csIntro">Every interval, each enabled library gets a new cover. Libraries in artwork mode draw from their best-scored titles; libraries using uploaded images rotate through those uploads.</p>
+        <p class="csIntro">Every interval, each library you switch on gets a new cover, taken from its own artwork (limited to the titles you choose by score) or from images you upload.</p>
 
         <div class="csCard" id="csSchedule">
           <h3>Schedule</h3>
           <div class="csRow">
-            <div class="inputContainer"><input is="emby-input" type="number" id="csInterval" min="1" max="10080" step="1" label="Rotate covers every (minutes)"></div>
-            <div class="csMuted" style="align-self:center">Applies to the Rotate library covers task on save.</div>
+            <div class="inputContainer"><input is="emby-input" type="number" id="csInterval" min="1" max="10080" step="1" label="Change covers every (minutes)"></div>
+            <div class="csMuted" style="align-self:center">Takes effect when you save.</div>
           </div>
         </div>
 
         <div class="csCard" id="csTemplate">
-          <h3>Cover template</h3>
-          <div class="csMuted">Design one in Figurehead (<b>Export template</b>), upload it here, and every library in artwork mode shows its own name on the cover (switch it off below to use plain artwork). Not used with uploaded images.</div>
+          <h3>Library name on covers</h3>
+          <div class="csMuted">Design a look in Figurehead (<b>Export template</b>) and upload it here. Libraries that use their own artwork then show the library name on the cover. Libraries with uploaded images are left as they are.</div>
           <div class="csTplBody">
             <div class="csTplActions">
               <input type="file" id="csTemplateFile" class="csFile" accept=".coverswap,.zip">
@@ -68,7 +75,7 @@
                 <button is="emby-button" type="button" id="csTemplateChoose" class="raised"><span>Upload template</span></button>
                 <button is="emby-button" type="button" id="csTemplateRemove" class="raised" style="display:none"><span>Remove template</span></button>
               </div>
-              <div style="margin-top:.8em"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="csApplyAll"><span>Draw the library name on every artwork-mode cover</span></label></div>
+              <div style="margin-top:.8em"><label class="emby-checkbox-label"><input is="emby-checkbox" type="checkbox" id="csApplyAll"><span>Draw the library name on covers made from artwork</span></label></div>
               <div class="csMuted" id="csTemplateState" style="margin-top:.8em">No template uploaded.</div>
               <div id="csTemplateError" class="csError" role="alert"></div>
             </div>
@@ -80,8 +87,8 @@
         </div>
 
         <div class="csCard" id="csRatings">
-          <h3>Ratings</h3>
-          <div class="csMuted">Anime are scored from AniList and need no key. Movies and shows use TMDB when a key is given, otherwise Jellyfin's community rating. Scores are fetched by the "Refresh title scores" task (every Sunday at 3 am and at server start) and kept for 30 days; covers only ever use that saved copy. Until it has run, titles can show as unscored. You can run it any time from Dashboard, Scheduled Tasks.</div>
+          <h3>Scoring</h3>
+          <div class="csMuted">Every title gets a score from 0 to 10, and each library can require a minimum score and/or only use its top percent. Anime use their AniList score. Movies and shows use TMDB (needs the key below; a score from few votes is pulled toward 6.5), otherwise Jellyfin's own rating. A title a user has favourited gets +1. Scores come from the "Refresh title scores" task (Sundays at 3 am and at server start, or run it from Scheduled Tasks) and are kept for 30 days.</div>
           <div class="csRow">
             <div class="inputContainer"><input is="emby-input" type="password" id="csTmdbKey" autocomplete="off" label="TMDB API key (optional)"></div>
           </div>
@@ -124,7 +131,7 @@
         var all = page.querySelector('#csApplyAll').checked;
         d.querySelector('.csTplHint').textContent = folder && all && hasTemplate ? 'Template is not used with uploaded images' : '';
         d.classList.toggle('csOff', !d.querySelector('.csEnabled').checked);
-        d.querySelector('.csBestNote').textContent = page.querySelector('#csTmdbKey').value.trim() ? '' : 'Movies and shows use community ratings until a TMDB key is added.';
+        d.querySelector('.csKeyNote').textContent = page.querySelector('#csTmdbKey').value.trim() ? '' : 'Movies and shows use community ratings until a TMDB key is added.';
       }
       function syncAll() { Array.prototype.forEach.call(box.querySelectorAll('.csLib'), syncCard); }
 
@@ -178,9 +185,41 @@
         loadThumbs(d);
       }
 
-      function updPickCount(d) { d.querySelector('.csPickCount').textContent = d._excluded.length ? d._excluded.length + ' title(s) skipped' : ''; }
+      function updPickCount(d) { d.querySelector('.csPickCount').textContent = d._excluded.length ? d._excluded.length + ' set to never use' : ''; }
 
-      function fmtScore(v) { return v == null ? 'unscored' : v.toFixed(1); }
+      function fmtScore(v) { return v == null ? 'n/a' : v.toFixed(1); }
+
+      var STATUS_TEXT = { Used: 'Used', Skipped: 'Never use (your choice)', NoArt: 'No usable artwork', Unscored: 'No score yet', BelowMinimum: 'Below minimum score' };
+
+      function currentBest(d) {
+        var v = parseInt(d.querySelector('.csBest').value, 10);
+        return isNaN(v) ? 25 : Math.max(0, Math.min(100, v));
+      }
+
+      function currentMin(d) {
+        var v = parseFloat(d.querySelector('.csMin').value);
+        return isNaN(v) ? null : Math.max(0, Math.min(10, v));
+      }
+
+      function isTicked(d, t) { return d._excluded.indexOf(norm(t.id)) >= 0; }
+
+      // The label and look of a row's status pill, from the server's reason and any unsaved tick.
+      function pillFor(d, t) {
+        var ticked = isTicked(d, t), wasSkipped = t.status === 'Skipped';
+        if (ticked !== wasSkipped) { return { text: ticked ? 'Never use (save to apply)' : 'Back in (save to apply)', cls: 'csPillPending' }; }
+        var text = t.status === 'OutsideTop' ? 'Outside the top ' + d._shown.best + '%' : (STATUS_TEXT[t.status] || t.status);
+        return { text: text, cls: t.status === 'Used' ? 'csPillOn' : '' };
+      }
+
+      function refreshRow(d, item) {
+        var p = pillFor(d, item.t), pill = item.row.querySelector('.csPill');
+        pill.textContent = p.text;
+        pill.className = 'csPill ' + p.cls;
+        item.row.classList.toggle('csDim', t_isOut(d, item.t));
+      }
+
+      // Dim titles that are out for a scoring reason (not ones the user chose to skip).
+      function t_isOut(d, t) { return !isTicked(d, t) && t.status !== 'Used' && t.status !== 'Skipped'; }
 
       // Builds the rows once per load; sorting and filtering only reorder and hide them.
       function buildRows(d, titles) {
@@ -189,8 +228,10 @@
         d._rows = titles.map(function (t) {
           var row = document.createElement('label');
           row.className = 'csPickRow';
-          var on = d._excluded.indexOf(norm(t.id)) >= 0;
-          row.innerHTML = '<input type="checkbox"' + (on ? ' checked' : '') + '><img loading="lazy" alt="" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Backdrop', { maxWidth: 240 }) + '"><span>' + esc(t.name) + '</span><span class="csMuted">' + fmtScore(t.score) + (t.inBest ? ' \u00b7 best' : '') + '</span><span class="csMuted csPickSrc" title="' + esc(t.source || '') + '">' + esc(t.source || '') + '</span>';
+          row.innerHTML = '<input type="checkbox" class="csNever" title="Never use this title"' + (isTicked(d, t) ? ' checked' : '') + '>' +
+            '<img loading="lazy" alt="" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Backdrop', { maxWidth: 240 }) + '">' +
+            '<div class="csPickMain"><div class="csPickName">' + esc(t.name) + '</div><div class="csMuted csPickSrc" title="' + esc(t.source || '') + '">' + esc(t.source || '') + '</div></div>' +
+            '<div class="csPickScore">' + fmtScore(t.score) + '</div><span class="csPill"></span>';
           // Prefer the 16:9 backdrop, falling back to a thumb, then the poster.
           var img = row.querySelector('img'), tries = ['Thumb', 'Primary'];
           img.addEventListener('error', function () {
@@ -203,23 +244,27 @@
             if (e.target.checked && i < 0) { d._excluded.push(id); }
             if (!e.target.checked && i >= 0) { d._excluded.splice(i, 1); }
             updPickCount(d);
-            row.classList.toggle('csDim', !t.inBest && !e.target.checked);
+            refreshRow(d, item);
           });
-          row.classList.toggle('csDim', !t.inBest && !on);
+          refreshRow(d, item);
           list.appendChild(row);
           return item;
         });
       }
 
+      function updateQualify(d) {
+        var rows = d._rows || [], n = rows.length;
+        var used = rows.filter(function (x) { return x.t.status === 'Used'; }).length;
+        d.querySelector('.csQualify').innerHTML = !d._titles ? 'Change a setting, or click Review titles, to see how many titles qualify.' :
+          !n ? 'No titles found in this library.' :
+          '<b>' + used + ' of ' + n + ' titles</b> qualify as cover sources.' + (used === 0 ? ' Nothing qualifies, so this library\'s cover will not change until you loosen these settings.' : '');
+      }
+
       function applyView(d) {
         var rows = d._rows || [], list = d.querySelector('.csPickList');
-        var byScore = d.querySelector('.csPickSort').value === 'score';
-        var bestOnly = d.querySelector('.csPickBestOnly').checked;
+        var show = d.querySelector('.csPickShow').value, byScore = d.querySelector('.csPickSort').value === 'score';
         var q = d.querySelector('.csPickFilter').value.toLowerCase();
-        var n = rows.length, inBest = rows.filter(function (x) { return x.t.inBest; }).length;
-        d.querySelector('.csPickSummary').textContent = !n ? '' :
-          (d._shownBest > 0 ? inBest + ' of ' + n + ' titles are in the best ' + d._shownBest + '%.' : 'Best titles is off, so all ' + n + ' titles can be used.') +
-          ' Updates as you change Best titles; image types and skips apply after saving.';
+        updateQualify(d);
         rows.slice().sort(function (a, b) {
           if (byScore) {
             var d2 = (b.t.score == null ? -1 : b.t.score) - (a.t.score == null ? -1 : a.t.score);
@@ -227,48 +272,51 @@
           }
           return a.t.name.localeCompare(b.t.name);
         }).forEach(function (x) {
-          var skipped = d._excluded.indexOf(norm(x.t.id)) >= 0;
-          x.row.style.display = x.t.name.toLowerCase().indexOf(q) >= 0 && (!bestOnly || x.t.inBest || skipped) ? '' : 'none';
+          var ticked = isTicked(d, x.t), ok = true;
+          if (show === 'used') { ok = x.t.status === 'Used' && !ticked; }
+          if (show === 'out') { ok = x.t.status !== 'Used' && !ticked; }
+          if (show === 'never') { ok = ticked; }
+          x.row.style.display = ok && x.t.name.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
           list.appendChild(x.row);
         });
       }
 
-      function currentBest(d) {
-        var v = parseInt(d.querySelector('.csBest').value, 10);
-        return isNaN(v) ? 25 : Math.max(0, Math.min(100, v));
-      }
-
-      // Loads the list for the Best titles value as typed (not yet saved); a newer request supersedes an older one.
+      // Loads the list for the minimum score and top % as typed (not yet saved); a newer request supersedes an older one.
       function loadTitles(d) {
-        var best = currentBest(d), seq = (d._seq = (d._seq || 0) + 1);
+        var best = currentBest(d), min = currentMin(d), seq = (d._seq = (d._seq || 0) + 1), q = { best: best };
+        if (min !== null) { q.min = min; }
         if (!d._titles) { d.querySelector('.csPickList').innerHTML = '<div class="csMuted">Loading titles...</div>'; }
-        return fetch(ApiClient.getUrl('CoverSwapper/Titles/' + d.dataset.id, { best: best }), { headers: authHeaders() })
+        return fetch(ApiClient.getUrl('CoverSwapper/Titles/' + d.dataset.id, q), { headers: authHeaders() })
           .then(function (r) { return r.ok ? r.json() : []; })
           .then(function (titles) {
             if (seq !== d._seq) { return; }
-            d._titles = titles; d._shownBest = best;
+            d._titles = titles; d._shown = { best: best, min: min };
             buildRows(d, titles); applyView(d);
           });
       }
 
       function wirePicker(d) {
-        var panel = d.querySelector('.csPicker');
+        var panel = d.querySelector('.csPicker'), btn = d.querySelector('.csPickBtn span');
         d._titles = null;
         updPickCount(d);
+        updateQualify(d);
         var timer = null;
-        d.querySelector('.csBest').addEventListener('input', function () {
-          clearTimeout(timer);
-          timer = setTimeout(function () { if (d._titles) { loadTitles(d); } }, 300);
+        ['.csBest', '.csMin'].forEach(function (sel) {
+          d.querySelector(sel).addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () { loadTitles(d); }, 300);
+          });
         });
         d.querySelector('.csPickBtn').addEventListener('click', function () {
-          var show = panel.style.display === 'none';
-          panel.style.display = show ? '' : 'none';
-          if (show && !d._titles) { loadTitles(d); }
+          var open = panel.style.display === 'none';
+          panel.style.display = open ? '' : 'none';
+          btn.textContent = open ? 'Hide titles' : 'Review titles';
+          if (open && !d._titles) { loadTitles(d); }
         });
         ['input', 'change'].forEach(function (ev) {
           d.querySelector('.csPickFilter').addEventListener(ev, function () { applyView(d); });
           d.querySelector('.csPickSort').addEventListener(ev, function () { applyView(d); });
-          d.querySelector('.csPickBestOnly').addEventListener(ev, function () { applyView(d); });
+          d.querySelector('.csPickShow').addEventListener(ev, function () { applyView(d); });
         });
       }
 
@@ -291,44 +339,53 @@
           d.className = 'csCard csLib';
           d.dataset.id = f.ItemId;
           d.innerHTML =
-            '<div class="csHead"><h3>' + esc(f.Name) + '</h3>' + check('csEnabled', 'Enabled', s.Enabled) + '</div>' +
-            '<h4>Source</h4>' +
+            '<div class="csHead"><h3>' + esc(f.Name) + '</h3>' + check('csEnabled', 'Swap this library\'s cover', s.Enabled) + '</div>' +
+            '<h4>Cover images come from</h4>' +
             '<div class="csRow">' +
               '<div class="selectContainer"><select is="emby-select" class="csSource" label="Cover images come from">' +
-                '<option value="0"' + (folder ? '' : ' selected') + '>Artwork from library items</option>' +
-                '<option value="1"' + (folder ? ' selected' : '') + '>Uploaded images</option>' +
+                '<option value="0"' + (folder ? '' : ' selected') + '>This library\'s own artwork</option>' +
+                '<option value="1"' + (folder ? ' selected' : '') + '>Images I upload</option>' +
               '</select></div>' +
             '</div>' +
-            '<div class="csFolderRow"><h4>Uploaded images</h4>' +
+            '<div class="csFolderRow"><h4>Your uploaded images</h4>' +
               '<div class="csMuted">One image stays as the cover; two or more rotate. Upload jpg, png or webp files, or a zip of them.</div>' +
               '<input type="file" class="csUpFile csFile" accept=".jpg,.jpeg,.png,.webp,.zip" multiple>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csUpBtn"><span>Add images</span></button></div>' +
               '<div class="csError csUpError" role="alert"></div>' +
               '<div class="csThumbs"></div>' +
             '</div>' +
-            '<div class="csImagesRow"><h4>Images to use</h4><div class="csChecks">' +
-              check('csBackdrops', 'Backdrops', s.UseBackdrops !== false) + check('csPosters', 'Posters', s.UsePosters) +
-              check('csUseThumbs', 'Thumbs', s.UseThumbs) + check('csBanners', 'Banners', s.UseBanners) +
-            '</div>' +
-              '<h4>Best titles</h4>' +
-              '<div class="csRow"><div class="inputContainer"><input is="emby-input" type="number" class="csBest" min="0" max="100" step="1" label="Use the best this % of titles (0 = all)"></div></div>' +
-              '<div class="csMuted">Each library draws covers only from its top-scored titles. Titles without a score are left out while this is on.</div>' +
-              '<div class="csMuted csBestNote"></div>' +
-              '<h4>Titles to skip</h4>' +
-              '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Choose titles to skip</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
+            '<div class="csImagesRow">' +
+              '<h4>Artwork types to use</h4><div class="csChecks">' +
+                check('csBackdrops', 'Backdrops (wide)', s.UseBackdrops !== false) + check('csPosters', 'Posters', s.UsePosters) +
+                check('csUseThumbs', 'Thumbs', s.UseThumbs) + check('csBanners', 'Banners', s.UseBanners) +
+              '</div>' +
+              '<h4>Which titles can supply covers</h4>' +
+              '<div class="csMuted">Titles are scored 0 to 10. Set a minimum score, only the top percent, or both (the minimum is applied first). Titles with no score yet are left out while either is set.</div>' +
+              '<div class="csRow">' +
+                '<div class="inputContainer"><input is="emby-input" type="number" class="csMin" min="0" max="10" step="0.1" label="Minimum score (0-10, blank = none)"></div>' +
+                '<div class="inputContainer"><input is="emby-input" type="number" class="csBest" min="0" max="100" step="1" label="Only the top % of titles (0 = no limit)"></div>' +
+              '</div>' +
+              '<div class="csMuted csKeyNote"></div>' +
+              '<div class="csQualify"></div>' +
+              '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Review titles</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
               '<div class="csPicker" style="display:none">' +
-                '<div class="csMuted csPickSummary"></div>' +
-                '<div class="csPickBar"><div class="selectContainer"><select is="emby-select" class="csPickSort" label="Sort"><option value="score" selected>By score</option><option value="name">By name</option></select></div>' + check('csPickBestOnly', 'Best only', false) + '</div>' +
-                '<input is="emby-input" type="text" class="csPickFilter" label="Filter titles"><div class="csPickList"></div>' +
+                '<div class="csMuted">Each row shows why a title is or is not used. Tick a title to never use it (applies when you save).</div>' +
+                '<div class="csPickBar">' +
+                  '<div class="selectContainer"><select is="emby-select" class="csPickShow" label="Show"><option value="all" selected>All titles</option><option value="used">Qualifying titles</option><option value="out">Titles not qualifying</option><option value="never">Never-use list</option></select></div>' +
+                  '<div class="selectContainer"><select is="emby-select" class="csPickSort" label="Sort by"><option value="score" selected>Score, high to low</option><option value="name">Name</option></select></div>' +
+                  '<div class="inputContainer"><input is="emby-input" type="text" class="csPickFilter" label="Search titles"></div>' +
+                '</div>' +
+                '<div class="csPickList"></div>' +
               '</div>' +
             '</div>' +
-            '<h4>Options</h4><div class="csChecks">' +
-              check('csRandom', 'Random order', s.Random) +
+            '<h4>Cover order</h4><div class="csChecks">' +
+              check('csRandom', 'Shuffle (otherwise covers cycle in order)', s.Random) +
               '<span class="csHint csTplHint"></span>' +
             '</div>';
           box.appendChild(d);
           d._excluded = (s.ExcludedItemIds || []).map(norm);
           d.querySelector('.csBest').value = s.BestPercent == null ? 25 : s.BestPercent;
+          d.querySelector('.csMin').value = s.MinScore == null ? '' : s.MinScore;
           wireImages(d);
           wirePicker(d);
           d.querySelector('.csSource').addEventListener('change', function () { syncCard(d); });
@@ -398,6 +455,7 @@
               UseThumbs: d.querySelector('.csUseThumbs').checked,
               UseBanners: d.querySelector('.csBanners').checked,
               BestPercent: currentBest(d),
+              MinScore: currentMin(d),
               ExcludedItemIds: d._excluded,
               NextIndex: o.NextIndex || 0,
               BackupImagePath: o.BackupImagePath || null,

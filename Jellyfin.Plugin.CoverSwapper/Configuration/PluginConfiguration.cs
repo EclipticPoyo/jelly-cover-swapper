@@ -42,12 +42,16 @@ public class LibrarySetting
     // Artwork mode draws only from the best this-percent of titles by score (0 = every title).
     public int BestPercent { get; set; } = 25;
 
-    /// <summary>A copy with BestPercent replaced (clamped to 0-100) for previewing unsaved input; null keeps the saved value.</summary>
-    public LibrarySetting WithBestPercent(int? percent)
+    // Artwork mode only uses titles scoring at least this (0-10, null = no minimum).
+    public double? MinScore { get; set; }
+
+    /// <summary>A copy with BestPercent and MinScore replaced (clamped) for previewing unsaved input; null keeps the saved value.</summary>
+    public LibrarySetting WithPreview(int? bestPercent, double? minScore)
     {
         var copy = (LibrarySetting)MemberwiseClone();
         copy.ExcludedItemIds = new List<Guid>(ExcludedItemIds);
-        copy.BestPercent = percent is { } v ? Math.Clamp(v, 0, 100) : BestPercent;
+        copy.BestPercent = bestPercent is { } v ? Math.Clamp(v, 0, 100) : BestPercent;
+        copy.MinScore = minScore is { } m ? Math.Clamp(m, 0, 10) : MinScore;
         return copy;
     }
 }

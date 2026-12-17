@@ -30,7 +30,7 @@ public class RefreshScoresTask : IScheduledTask
 
     /// <summary>Libraries whose covers are ranked by score, so their titles' scores need fetching.</summary>
     public static IReadOnlyList<LibrarySetting> LibrariesNeedingScores(PluginConfiguration cfg)
-        => cfg.Libraries.Where(l => l.Enabled && l.Source == SourceKind.ContentArtwork && l.BestPercent > 0).ToList();
+        => cfg.Libraries.Where(l => l.Enabled && l.Source == SourceKind.ContentArtwork && (l.BestPercent > 0 || l.MinScore is not null)).ToList();
 
     public static IEnumerable<TaskTriggerInfo> DefaultTriggers()
     {

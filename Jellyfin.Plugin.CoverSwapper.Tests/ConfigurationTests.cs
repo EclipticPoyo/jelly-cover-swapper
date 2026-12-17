@@ -24,13 +24,15 @@ public class ConfigurationTests
 public class PreviewSettingTests
 {
     [Fact]
-    public void WithBestPercent_CopiesAndLeavesTheOriginalAlone()
+    public void WithPreview_CopiesAndLeavesTheOriginalAlone()
     {
         var id = Guid.NewGuid();
-        var original = new LibrarySetting { LibraryId = id, BestPercent = 25, ExcludedItemIds = { id }, UseThumbs = true };
-        var copy = original.WithBestPercent(60);
+        var original = new LibrarySetting { LibraryId = id, BestPercent = 25, MinScore = 7, ExcludedItemIds = { id }, UseThumbs = true };
+        var copy = original.WithPreview(60, 8.5);
         Assert.Equal(60, copy.BestPercent);
+        Assert.Equal(8.5, copy.MinScore);
         Assert.Equal(25, original.BestPercent);
+        Assert.Equal(7, original.MinScore);
         Assert.Equal(id, copy.LibraryId);
         Assert.Equal(new[] { id }, copy.ExcludedItemIds);
         Assert.True(copy.UseThumbs);
@@ -41,6 +43,18 @@ public class PreviewSettingTests
     [InlineData(-5, 0)]
     [InlineData(250, 100)]
     [InlineData(0, 0)]
-    public void WithBestPercent_NullKeepsSaved_OutOfRangeIsClamped(int? asked, int expected)
-        => Assert.Equal(expected, new LibrarySetting { BestPercent = 25 }.WithBestPercent(asked).BestPercent);
+    public void WithPreview_NullKeepsSaved_OutOfRangePercentIsClamped(int? asked, int expected)
+        => Assert.Equal(expected, new LibrarySetting { BestPercent = 25 }.WithPreview(asked, null).BestPercent);
+
+    [Theory]
+    [InlineData(null, 7.0)]
+    [InlineData(-1.0, 0.0)]
+    [InlineData(12.0, 10.0)]
+    [InlineData(6.5, 6.5)]
+    public void WithPreview_MinScore_KeepsSavedWhenNull_AndIsClampedToTen(double? asked, double? expected)
+        => Assert.Equal(expected, new LibrarySetting { MinScore = 7.0 }.WithPreview(null, asked).MinScore);
+
+    [Fact]
+    public void NewLibrary_HasNoMinimumScore()
+        => Assert.Null(new LibrarySetting().MinScore);
 }

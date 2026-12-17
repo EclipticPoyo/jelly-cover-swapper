@@ -70,14 +70,14 @@ public class ContentArtworkSource : ICoverSource
 
     public IReadOnlyList<TitleInfo> LibraryTitles(Guid libraryId) => Items(libraryId).DistinctBy(i => i.Id).Select(ToInfo).ToList();
 
-    /// <summary>Every title in the library with its score, where the score came from and whether it is in the best X%, by name. Saved settings, except bestPercent (when given) which previews unsaved input.</summary>
-    public IReadOnlyList<(Guid Id, string Name, double? Score, bool InBest, string Source)> GetTitles(Guid libraryId, int? bestPercent = null)
+    /// <summary>Every title in the library with its score, where the score came from and why it is or is not used, by name. Saved settings, except bestPercent and minScore (when given) which preview unsaved input.</summary>
+    public IReadOnlyList<(Guid Id, string Name, double? Score, TitleStatus Status, string Source)> GetTitles(Guid libraryId, int? bestPercent = null, double? minScore = null)
     {
         var library = _config().Libraries.FirstOrDefault(l => l.LibraryId == libraryId) ?? new LibrarySetting { LibraryId = libraryId };
         var titles = LibraryTitles(libraryId);
         var details = titles.ToDictionary(t => t.Id, _scorer.Explain);
-        return CandidateBuilder.Overview(titles, library.WithBestPercent(bestPercent), t => details[t.Id].Score, ImageUsability.IsUsable)
-            .Select(r => (r.Title.Id, r.Title.Name, r.Score, r.InBest, details[r.Title.Id].Source))
+        return CandidateBuilder.Overview(titles, library.WithPreview(bestPercent, minScore), t => details[t.Id].Score, ImageUsability.IsUsable)
+            .Select(r => (r.Title.Id, r.Title.Name, r.Score, r.Status, details[r.Title.Id].Source))
             .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }

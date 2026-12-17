@@ -4,11 +4,22 @@ using MediaBrowser.Model.Entities;
 
 namespace Jellyfin.Plugin.CoverSwapper.Sources;
 
+/// <summary>Why a title does or does not supply covers.</summary>
+public enum TitleStatus
+{
+    Used,
+    Skipped,
+    NoArt,
+    Unscored,
+    BelowMinimum,
+    OutsideTop,
+}
+
 /// <summary>Chooses which titles may supply covers and hands back one image path per title.</summary>
 public static class CandidateBuilder
 {
-    // Titles with at least one usable image of the library's chosen types, then the best X% of those.
-    private static (List<(TitleInfo Title, List<string> Paths)> All, IReadOnlyList<(TitleInfo Title, List<string> Paths)> Kept) Rank(
+    // Titles with usable art, then those at or above the minimum score, then the best X% of those.
+    private static (List<(TitleInfo Title, List<string> Paths)> WithArt, List<(TitleInfo Title, List<string> Paths)> Eligible, IReadOnlyList<(TitleInfo Title, List<string> Paths)> Kept) Rank(
         IReadOnlyList<TitleInfo> titles, LibrarySetting library, Func<TitleInfo, double?> score, Func<string, ImageType, bool> usable)
     {
         var types = ContentArtworkSource.TypesFor(library);
@@ -26,9 +37,12 @@ public static class CandidateBuilder
             }
         }
 
+        var eligible = library.MinScore is { } min
+            ? withArt.Where(x => score(x.Title) is { } sc && sc >= min).ToList()
+            : withArt;
         var excluded = library.ExcludedItemIds.ToHashSet();
-        var kept = BestOf.Select(withArt, library.BestPercent, x => x.Title.Id, x => score(x.Title), excluded);
-        return (withArt, kept);
+        var kept = BestOf.Select(eligible, library.BestPercent, x => x.Title.Id, x => score(x.Title), excluded);
+        return (withArt, eligible, kept);
     }
 
     /// <summary>One path per kept title, ordered by title id. With several titles, the one that owns the library's last image keeps that exact path (so it is not picked twice running); any other title offers a random usable image. A lone title rotates among its own other images.</summary>
@@ -49,10 +63,25 @@ public static class CandidateBuilder
         }).ToList();
     }
 
-    /// <summary>Every title with its score and whether it is in the best X% (skipped titles and titles without usable art are not).</summary>
-    public static IReadOnlyList<(TitleInfo Title, double? Score, bool InBest)> Overview(IReadOnlyList<TitleInfo> titles, LibrarySetting library, Func<TitleInfo, double?> score, Func<string, ImageType, bool> usable)
+    /// <summary>Every title with its score and the reason it is or is not used.</summary>
+    public static IReadOnlyList<(TitleInfo Title, double? Score, TitleStatus Status)> Overview(IReadOnlyList<TitleInfo> titles, LibrarySetting library, Func<TitleInfo, double?> score, Func<string, ImageType, bool> usable)
     {
-        var best = Rank(titles, library, score, usable).Kept.Select(x => x.Title.Id).ToHashSet();
-        return titles.Select(t => (t, score(t), best.Contains(t.Id))).ToList();
+        var (withArt, eligible, kept) = Rank(titles, library, score, usable);
+        var skipped = library.ExcludedItemIds.ToHashSet();
+        var hasArt = withArt.Select(x => x.Title.Id).ToHashSet();
+        var isEligible = eligible.Select(x => x.Title.Id).ToHashSet();
+        var used = kept.Select(x => x.Title.Id).ToHashSet();
+        var ranking = library.BestPercent > 0 || library.MinScore is not null;
+        return titles.Select(t =>
+        {
+            var sc = score(t);
+            var status = skipped.Contains(t.Id) ? TitleStatus.Skipped
+                : !hasArt.Contains(t.Id) ? TitleStatus.NoArt
+                : used.Contains(t.Id) ? TitleStatus.Used
+                : sc is null && ranking ? TitleStatus.Unscored
+                : !isEligible.Contains(t.Id) ? TitleStatus.BelowMinimum
+                : TitleStatus.OutsideTop;
+            return (t, sc, status);
+        }).ToList();
     }
 }

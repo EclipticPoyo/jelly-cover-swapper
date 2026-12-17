@@ -102,13 +102,48 @@ public class CandidateTests
     }
 
     [Fact]
-    public void Overview_MarksOnlyTheKeptTitlesAsBest()
+    public void MinScore_DropsLowerTitles_BeforeThePercentIsTaken()
     {
         var titles = Enumerable.Range(1, 8).Select(n => Title(n)).ToList();
-        var lib = new LibrarySetting { BestPercent = 25, ExcludedItemIds = { Id(8) } };
-        var rows = CandidateBuilder.Overview(titles, lib, Scores(Enumerable.Range(1, 8).Select(n => (n, (double?)n)).ToArray()), Usable);
-        Assert.Equal(8, rows.Count);
-        Assert.Equal(new[] { 6, 7 }.Select(Id).ToHashSet(), rows.Where(r => r.InBest).Select(r => r.Title.Id).ToHashSet());
-        Assert.Equal(3, rows.First(r => r.Title.Id == Id(3)).Score);
+        var lib = new LibrarySetting { BestPercent = 50, MinScore = 5 };
+        var c = Build(titles, lib, Scores(Enumerable.Range(1, 8).Select(n => (n, (double?)n)).ToArray()));
+        Assert.Equal(new[] { "t7-0.jpg", "t8-0.jpg" }, c);
+    }
+
+    [Fact]
+    public void MinScoreAlone_WithPercentOff_KeepsEveryTitleAtOrAboveIt_AndDropsUnscored()
+    {
+        var titles = Enumerable.Range(1, 9).Select(n => Title(n)).ToList();
+        var lib = new LibrarySetting { BestPercent = 0, MinScore = 6 };
+        var c = Build(titles, lib, Scores((1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7), (8, 8)));
+        Assert.Equal(new[] { "t6-0.jpg", "t7-0.jpg", "t8-0.jpg" }, c);
+    }
+
+    [Fact]
+    public void MinScoreHigherThanEveryTitle_ReturnsNothing()
+        => Assert.Empty(Build(new[] { Title(1), Title(2) }, new LibrarySetting { BestPercent = 0, MinScore = 9.5 }, Scores((1, 8), (2, 9))));
+
+    [Fact]
+    public void Overview_SaysWhyEachTitleIsInOrOut()
+    {
+        var bad = Title(2) with { Images = new Dictionary<ImageType, IReadOnlyList<string>> { [ImageType.Backdrop] = new[] { "small.jpg" } } };
+        var titles = new[] { Title(1), bad, Title(3), Title(4), Title(5), Title(6), Title(7) };
+        var lib = new LibrarySetting { BestPercent = 34, MinScore = 5, ExcludedItemIds = { Id(1) } };
+        var rows = CandidateBuilder.Overview(titles, lib, Scores((1, 9.9), (2, 9), (4, 4), (5, 6), (6, 9), (7, 8)), Usable);
+        TitleStatus Of(int n) => rows.First(r => r.Title.Id == Id(n)).Status;
+        Assert.Equal(TitleStatus.Skipped, Of(1));
+        Assert.Equal(TitleStatus.NoArt, Of(2));
+        Assert.Equal(TitleStatus.Unscored, Of(3));
+        Assert.Equal(TitleStatus.BelowMinimum, Of(4));
+        Assert.Equal(TitleStatus.OutsideTop, Of(5));
+        Assert.Equal(TitleStatus.Used, Of(6));
+        Assert.Equal(TitleStatus.Used, Of(7));
+    }
+
+    [Fact]
+    public void Overview_WithEverythingOff_MarksUnscoredTitlesUsed()
+    {
+        var rows = CandidateBuilder.Overview(new[] { Title(1) }, new LibrarySetting { BestPercent = 0 }, _ => null, Usable);
+        Assert.Equal(TitleStatus.Used, rows[0].Status);
     }
 }
