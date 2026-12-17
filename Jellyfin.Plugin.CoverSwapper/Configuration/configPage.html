@@ -37,13 +37,17 @@
     #CoverSwapperPage .csPickRow { display: flex; align-items: center; gap: .7em; padding: .25em .4em; cursor: pointer; }
     #CoverSwapperPage .csPickRow img { width: 7em; height: 3.9375em; flex: none; object-fit: cover; border-radius: .2em; background: rgba(128,128,128,.25); }
     #CoverSwapperPage .csPickRow span:nth-of-type(1) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #CoverSwapperPage .csPickBar { display: flex; gap: 1.5em; flex-wrap: wrap; align-items: center; }
+    #CoverSwapperPage .csPickBar .selectContainer { flex: 0 1 14em; margin: 0; }
+    #CoverSwapperPage .csPickSummary { margin: .4em 0; }
+    #CoverSwapperPage .csPickRow.csDim { opacity: .45; }
     #CoverSwapperPage .csEmpty { opacity: .7; padding: 1em 0; }
   </style>
   <div data-role="content">
     <div class="content-primary csWrap">
       <form id="CoverSwapperForm">
         <h2>Cover Swapper</h2>
-        <p class="csIntro">Every interval, each enabled library gets the next cover image from its source.</p>
+        <p class="csIntro">Every interval, each enabled library gets a new cover. Libraries in artwork mode draw from their best-scored titles; libraries using uploaded images rotate through those uploads.</p>
 
         <div class="csCard" id="csSchedule">
           <h3>Schedule</h3>
@@ -71,6 +75,14 @@
               <img id="csTemplatePreview" alt="Template preview" style="display:none">
               <div id="csTemplateEmpty" class="csPreviewEmpty">Preview appears here</div>
             </div>
+          </div>
+        </div>
+
+        <div class="csCard" id="csRatings">
+          <h3>Ratings</h3>
+          <div class="csMuted">Anime are scored from AniList and need no key. Movies and shows use TMDB when a key is given, otherwise Jellyfin's community rating. Scores are fetched at each rotation and cached for 30 days, so a first run can show titles as unscored.</div>
+          <div class="csRow">
+            <div class="inputContainer"><input is="emby-input" type="password" id="csTmdbKey" autocomplete="off" label="TMDB API key (optional)"></div>
           </div>
         </div>
 
@@ -111,6 +123,7 @@
         var all = page.querySelector('#csApplyAll').checked;
         d.querySelector('.csTplHint').textContent = folder && all && hasTemplate ? 'Template is not used with uploaded images' : '';
         d.classList.toggle('csOff', !d.querySelector('.csEnabled').checked);
+        d.querySelector('.csBestNote').textContent = page.querySelector('#csTmdbKey').value.trim() ? '' : 'Movies and shows use community ratings until a TMDB key is added.';
       }
       function syncAll() { Array.prototype.forEach.call(box.querySelectorAll('.csLib'), syncCard); }
 
@@ -166,41 +179,88 @@
 
       function updPickCount(d) { d.querySelector('.csPickCount').textContent = d._excluded.length ? d._excluded.length + ' title(s) skipped' : ''; }
 
+      function fmtScore(v) { return v == null ? 'unscored' : v.toFixed(1); }
+
+      // Builds the rows once per load; sorting and filtering only reorder and hide them.
+      function buildRows(d, titles) {
+        var list = d.querySelector('.csPickList');
+        list.innerHTML = titles.length ? '' : '<div class="csMuted">No titles found in this library.</div>';
+        d._rows = titles.map(function (t) {
+          var row = document.createElement('label');
+          row.className = 'csPickRow';
+          var on = d._excluded.indexOf(norm(t.id)) >= 0;
+          row.innerHTML = '<input type="checkbox"' + (on ? ' checked' : '') + '><img loading="lazy" alt="" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Backdrop', { maxWidth: 240 }) + '"><span>' + esc(t.name) + '</span><span class="csMuted">' + fmtScore(t.score) + (t.inBest ? ' \u00b7 best' : '') + '</span>';
+          // Prefer the 16:9 backdrop, falling back to a thumb, then the poster.
+          var img = row.querySelector('img'), tries = ['Thumb', 'Primary'];
+          img.addEventListener('error', function () {
+            var next = tries.shift();
+            if (next) { img.src = ApiClient.getUrl('Items/' + t.id + '/Images/' + next, { maxWidth: 240 }); }
+          });
+          var item = { t: t, row: row };
+          row.querySelector('input').addEventListener('change', function (e) {
+            var id = norm(t.id), i = d._excluded.indexOf(id);
+            if (e.target.checked && i < 0) { d._excluded.push(id); }
+            if (!e.target.checked && i >= 0) { d._excluded.splice(i, 1); }
+            updPickCount(d);
+            row.classList.toggle('csDim', !t.inBest && !e.target.checked);
+          });
+          row.classList.toggle('csDim', !t.inBest && !on);
+          list.appendChild(row);
+          return item;
+        });
+      }
+
+      function applyView(d) {
+        var rows = d._rows || [], list = d.querySelector('.csPickList');
+        var byScore = d.querySelector('.csPickSort').value === 'score';
+        var bestOnly = d.querySelector('.csPickBestOnly').checked;
+        var q = d.querySelector('.csPickFilter').value.toLowerCase();
+        var n = rows.length, inBest = rows.filter(function (x) { return x.t.inBest; }).length;
+        d.querySelector('.csPickSummary').textContent = !n ? '' :
+          (d._savedBest > 0 ? inBest + ' of ' + n + ' titles are in the best ' + d._savedBest + '%.' : 'Best titles is off, so all ' + n + ' titles can be used.') +
+          ' Reflects saved settings; the list refreshes when you save.';
+        rows.slice().sort(function (a, b) {
+          if (byScore) {
+            var d2 = (b.t.score == null ? -1 : b.t.score) - (a.t.score == null ? -1 : a.t.score);
+            if (d2 !== 0) { return d2; }
+          }
+          return a.t.name.localeCompare(b.t.name);
+        }).forEach(function (x) {
+          var skipped = d._excluded.indexOf(norm(x.t.id)) >= 0;
+          x.row.style.display = x.t.name.toLowerCase().indexOf(q) >= 0 && (!bestOnly || x.t.inBest || skipped) ? '' : 'none';
+          list.appendChild(x.row);
+        });
+      }
+
+      function loadTitles(d) {
+        d.querySelector('.csPickList').innerHTML = '<div class="csMuted">Loading titles...</div>';
+        return fetch(ApiClient.getUrl('CoverSwapper/Titles/' + d.dataset.id), { headers: authHeaders() })
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .then(function (titles) { d._titles = titles; buildRows(d, titles); applyView(d); });
+      }
+
       function wirePicker(d) {
-        var panel = d.querySelector('.csPicker'), list = d.querySelector('.csPickList'), loaded = false;
+        var panel = d.querySelector('.csPicker');
+        d._titles = null;
         updPickCount(d);
         d.querySelector('.csPickBtn').addEventListener('click', function () {
           var show = panel.style.display === 'none';
           panel.style.display = show ? '' : 'none';
-          if (!show || loaded) { return; }
-          loaded = true;
-          list.innerHTML = '<div class="csMuted">Loading titles...</div>';
-          fetch(ApiClient.getUrl('CoverSwapper/Titles/' + d.dataset.id), { headers: authHeaders() }).then(function (r) { return r.ok ? r.json() : []; }).then(function (titles) {
-            list.innerHTML = titles.length ? '' : '<div class="csMuted">No titles pass the current filters.</div>';
-            titles.forEach(function (t) {
-              var row = document.createElement('label');
-              row.className = 'csPickRow';
-              row.dataset.name = t.name.toLowerCase();
-              row.innerHTML = '<input type="checkbox"' + (d._excluded.indexOf(norm(t.id)) >= 0 ? ' checked' : '') + '><img loading="lazy" alt="" data-id="' + t.id + '" src="' + ApiClient.getUrl('Items/' + t.id + '/Images/Backdrop', { maxWidth: 240 }) + '"><span>' + esc(t.name) + '</span><span class="csMuted">' + (t.rating == null ? 'unrated' : t.rating.toFixed(1)) + '</span>';
-              // Prefer the 16:9 backdrop, falling back to a thumb, then the poster.
-              var img = row.querySelector('img'), tries = ['Thumb', 'Primary'];
-              img.addEventListener('error', function () {
-                var next = tries.shift();
-                if (next) { img.src = ApiClient.getUrl('Items/' + t.id + '/Images/' + next, { maxWidth: 240 }); }
-              });
-              row.querySelector('input').addEventListener('change', function (e) {
-                var id = norm(t.id), i = d._excluded.indexOf(id);
-                if (e.target.checked && i < 0) { d._excluded.push(id); }
-                if (!e.target.checked && i >= 0) { d._excluded.splice(i, 1); }
-                updPickCount(d);
-              });
-              list.appendChild(row);
-            });
-          });
+          if (show && !d._titles) { loadTitles(d); }
         });
-        d.querySelector('.csPickFilter').addEventListener('input', function (e) {
-          var q = e.target.value.toLowerCase();
-          Array.prototype.forEach.call(list.querySelectorAll('.csPickRow'), function (r) { r.style.display = r.dataset.name.indexOf(q) >= 0 ? '' : 'none'; });
+        ['input', 'change'].forEach(function (ev) {
+          d.querySelector('.csPickFilter').addEventListener(ev, function () { applyView(d); });
+          d.querySelector('.csPickSort').addEventListener(ev, function () { applyView(d); });
+          d.querySelector('.csPickBestOnly').addEventListener(ev, function () { applyView(d); });
+        });
+      }
+
+      // After a save the scores and best-X% marks may have changed, so reload any list that has been opened.
+      function reloadOpenLists() {
+        Array.prototype.forEach.call(box.querySelectorAll('.csLib'), function (d) {
+          var v = parseInt(d.querySelector('.csBest').value, 10);
+          d._savedBest = isNaN(v) ? 25 : Math.max(0, Math.min(100, v));
+          if (d._titles) { loadTitles(d); }
         });
       }
 
@@ -235,9 +295,17 @@
               check('csBackdrops', 'Backdrops', s.UseBackdrops !== false) + check('csPosters', 'Posters', s.UsePosters) +
               check('csUseThumbs', 'Thumbs', s.UseThumbs) + check('csBanners', 'Banners', s.UseBanners) +
             '</div>' +
+              '<h4>Best titles</h4>' +
+              '<div class="csRow"><div class="inputContainer"><input is="emby-input" type="number" class="csBest" min="0" max="100" step="1" label="Use the best this % of titles (0 = all)"></div></div>' +
+              '<div class="csMuted">Each library draws covers only from its top-scored titles. Titles without a score are left out while this is on.</div>' +
+              '<div class="csMuted csBestNote"></div>' +
               '<h4>Titles to skip</h4>' +
               '<div class="csBtns"><button is="emby-button" type="button" class="raised csPickBtn"><span>Choose titles to skip</span></button><span class="csMuted csPickCount" style="align-self:center"></span></div>' +
-              '<div class="csPicker" style="display:none"><div class="csMuted">Shows only titles covers can currently come from (saved filters). Save after changing the rating settings, then reopen this list.</div><input is="emby-input" type="text" class="csPickFilter" label="Filter titles"><div class="csPickList"></div></div>' +
+              '<div class="csPicker" style="display:none">' +
+                '<div class="csMuted csPickSummary"></div>' +
+                '<div class="csPickBar"><div class="selectContainer"><select is="emby-select" class="csPickSort" label="Sort"><option value="score" selected>By score</option><option value="name">By name</option></select></div>' + check('csPickBestOnly', 'Best only', false) + '</div>' +
+                '<input is="emby-input" type="text" class="csPickFilter" label="Filter titles"><div class="csPickList"></div>' +
+              '</div>' +
             '</div>' +
             '<h4>Options</h4><div class="csChecks">' +
               check('csRandom', 'Random order', s.Random) +
@@ -245,6 +313,8 @@
             '</div>';
           box.appendChild(d);
           d._excluded = (s.ExcludedItemIds || []).map(norm);
+          d._savedBest = s.BestPercent == null ? 25 : s.BestPercent;
+          d.querySelector('.csBest').value = d._savedBest;
           wireImages(d);
           wirePicker(d);
           d.querySelector('.csSource').addEventListener('change', function () { syncCard(d); });
@@ -279,6 +349,7 @@
           .then(function (r) {
             page.querySelector('#csInterval').value = r[1].IntervalMinutes || 30;
             page.querySelector('#csApplyAll').checked = !!r[1].ApplyTemplateToAll;
+            page.querySelector('#csTmdbKey').value = r[1].TmdbApiKey || '';
             render(r[0], r[1]);
           });
       }
@@ -298,6 +369,8 @@
           (cfg.Libraries || []).forEach(function (l) { old[norm(l.LibraryId)] = l; });
           cfg.IntervalMinutes = Math.max(1, parseInt(page.querySelector('#csInterval').value, 10) || 30);
           cfg.ApplyTemplateToAll = page.querySelector('#csApplyAll').checked;
+          var tk = page.querySelector('#csTmdbKey').value.trim();
+          cfg.TmdbApiKey = tk === '' ? null : tk;
           cfg.Libraries = Array.prototype.map.call(box.querySelectorAll('.csLib'), function (d) {
             var o = old[norm(d.dataset.id)] || {};
             return {
@@ -310,7 +383,7 @@
               UsePosters: d.querySelector('.csPosters').checked,
               UseThumbs: d.querySelector('.csUseThumbs').checked,
               UseBanners: d.querySelector('.csBanners').checked,
-              BestPercent: o.BestPercent == null ? 25 : o.BestPercent,
+              BestPercent: (function () { var v = parseInt(d.querySelector('.csBest').value, 10); return isNaN(v) ? 25 : Math.max(0, Math.min(100, v)); })(),
               ExcludedItemIds: d._excluded,
               NextIndex: o.NextIndex || 0,
               BackupImagePath: o.BackupImagePath || null,
@@ -321,10 +394,12 @@
         }).then(function (r) {
           return fetch(ApiClient.getUrl('CoverSwapper/Interval'), { method: 'POST', headers: authHeaders() }).then(function () { return r; });
         }).then(Dashboard.processPluginConfigurationUpdateResult)
+          .then(reloadOpenLists)
           .catch(function () { Dashboard.hideLoadingMsg(); Dashboard.alert('Save failed.'); });
       });
 
       page.querySelector('#csApplyAll').addEventListener('change', syncAll);
+      page.querySelector('#csTmdbKey').addEventListener('input', syncAll);
       var fileInput = page.querySelector('#csTemplateFile');
       page.querySelector('#csTemplateChoose').addEventListener('click', function () { fileInput.click(); });
       fileInput.addEventListener('change', function (e) {

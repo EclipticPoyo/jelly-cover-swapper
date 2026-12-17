@@ -25,6 +25,12 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton(sp => new TmdbClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("CoverSwapper")));
         serviceCollection.AddSingleton(sp => new AniListClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient("CoverSwapper")));
         serviceCollection.AddSingleton<TitleScorer>();
+        serviceCollection.AddSingleton<RatingsRefresher>();
+        serviceCollection.AddHttpClient("CoverSwapper", c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(30);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("CoverSwapper");
+        });
         serviceCollection.AddSingleton(sp =>
         {
             var users = sp.GetRequiredService<IUserManager>();
